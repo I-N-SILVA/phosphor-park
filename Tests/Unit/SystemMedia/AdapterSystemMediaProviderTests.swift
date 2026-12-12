@@ -42,6 +42,34 @@ private final class TestMediaStream: SystemMediaStreaming {
 
 final class AdapterSystemMediaProviderTests: XCTestCase {
     @MainActor
+    func testStreamAndSnapshotBothRequestMicrosecondTimes() async throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).bundle", isDirectory: true)
+        defer { try? files.removeItem(at: root) }
+        let resources = root.appendingPathComponent("Contents/Resources", isDirectory: true)
+        try files.createDirectory(at: resources, withIntermediateDirectories: true)
+        let script = resources.appendingPathComponent("mediaremote-adapter.pl")
+        try #"""
+        shift @ARGV;
+        my $command = shift @ARGV;
+        open(my $args, '>', "$0.$command") or die $!;
+        print $args join("\n", @ARGV);
+        """#.write(to: script, atomically: true, encoding: .utf8)
+
+        let stream = BundledSystemMediaStream(bundle: try XCTUnwrap(Bundle(url: root)))
+        let ended = expectation(description: "stream arguments recorded")
+        try stream.start(receive: { _ in }, ended: { ended.fulfill() })
+        defer { stream.stop() }
+        await fulfillment(of: [ended], timeout: 5)
+        _ = await stream.snapshot()
+
+        for command in ["stream", "get"] {
+            let arguments = try String(contentsOf: script.appendingPathExtension(command), encoding: .utf8)
+            XCTAssertTrue(arguments.split(separator: "\n").contains("--micros"), command)
+        }
+    }
+
+    @MainActor
     func testFragmentedMessagesDeliverMetadataAndInterpolateTimeline() throws {
         let stream = TestMediaStream()
         let timer = ManualMediaTimerScheduler()
@@ -166,6 +194,29 @@ final class AdapterSystemMediaProviderTests: XCTestCase {
         XCTAssertEqual(covers.count, 3)
         XCTAssertNotEqual(covers.first, covers.last)
         XCTAssertEqual(timeline?.position, 40)
+    }
+
+    @MainActor
+    func testMicrosecondTimesKeepTheSubSecondTimestamp() throws {
+        let stream = TestMediaStream()
+        let timer = ManualMediaTimerScheduler()
+        var now = Date(timeIntervalSince1970: 100.9)
+        let provider = AdapterSystemMediaProvider(stream: stream, scheduler: timer, now: { now })
+        var timeline: SystemMediaTimeline?
+        provider.onTimelineChanged = { timeline = $0 }
+        provider.addConsumer()
+        defer { provider.removeConsumer() }
+
+        // Set 0.1 s ago: a whole-second stamp (100) would put the position 0.9 s ahead.
+        try stream.send(["title": "One", "playing": true, "playbackRate": 1,
+                         "durationMicros": 180_000_000, "elapsedTimeMicros": 30_000_000,
+                         "timestampEpochMicros": 100_800_000])
+        let position = try XCTUnwrap(timeline?.position)
+        XCTAssertEqual(position, 30.1, accuracy: 0.001)
+        XCTAssertEqual(timeline?.duration, 180)
+        now.addTimeInterval(1)
+        timer.fireRepeating()
+        XCTAssertEqual(try XCTUnwrap(timeline?.position), 31.1, accuracy: 0.001)
     }
 
     @MainActor
