@@ -230,18 +230,10 @@ void ChooseVariants(Container& c, const IImageParser::VariantCondition& holds)
     }
 }
 
-// Reads the fixed part of the container. False (with the reason logged) for a
-// file that is not a texture this reader understands.
-bool ReadContainer(fs::IBinaryStream& file, Container& c, const IImageParser::VariantCondition& holds)
+bool ReadImageHeader(fs::IBinaryStream& file, Container& c)
 {
-    c.texv = ReadStamp(file, 'V', false);
-    c.texi = ReadStamp(file, 'I', false);
-    if (c.texv < 0 || c.texi < 0) {
-        LOG_ERROR("texture: the stamps are not TEXV and TEXI");
-        return false;
-    }
     // format, flags and four sizes (`sub_14015C760`); then a slice count for a volume and a
-    // colour from TEXI0001 on; then the TEXB stamp.
+    // colour from TEXI0001 on.
     if (BytesLeft(file) < 4 * 6) {
         LOG_ERROR("texture: the header is cut short");
         return false;
@@ -252,7 +244,7 @@ bool ReadContainer(fs::IBinaryStream& file, Container& c, const IImageParser::Va
     c.textureHeight = file.ReadInt32();
     c.imageWidth    = file.ReadInt32();
     c.imageHeight   = file.ReadInt32();
-    if (BytesLeft(file) < (c.volume() ? 4 : 0) + (c.texi >= 1 ? 4 : 0) + 9) {
+    if (BytesLeft(file) < (c.volume() ? 4 : 0) + (c.texi >= 1 ? 4 : 0)) {
         LOG_ERROR("texture: the header is cut short");
         return false;
     }
@@ -262,6 +254,39 @@ bool ReadContainer(fs::IBinaryStream& file, Container& c, const IImageParser::Va
         LOG_ERROR("texture: the slice count %d is not usable", c.depth);
         return false;
     }
+    c.row = WeFormatOfCode(c.formatCode);
+    if (c.row == nullptr) {
+        LOG_ERROR("texture: unknown pixel format code %d", c.formatCode);
+        return false;
+    }
+    c.format = c.row->upload;
+    return true;
+}
+
+bool ReadVariants(fs::IBinaryStream& file, Container& c, const IImageParser::VariantCondition& holds)
+{
+    const u32 count = file.ReadUint32();
+    // Three numbers and at least a NUL each.
+    if (count > static_cast<u64>(BytesLeft(file)) / 13) {
+        LOG_ERROR("texture: the variant count is not usable");
+        return false;
+    }
+    c.variants.resize(count);
+    for (auto& record : c.variants) {
+        record.id    = file.ReadInt32();
+        record.key   = file.ReadInt32();
+        record.value = file.ReadUint32();
+        if (! ReadCString(file, record.json)) {
+            LOG_ERROR("texture: a variant record does not end");
+            return false;
+        }
+    }
+    ChooseVariants(c, holds);
+    return true;
+}
+
+bool ReadPictureHeader(fs::IBinaryStream& file, Container& c, const IImageParser::VariantCondition& holds)
+{
     c.texb = ReadStamp(file, 'B', true);
     if (c.texb < 1) {
         LOG_ERROR("texture: no TEXB stamp where one belongs");
@@ -275,32 +300,36 @@ bool ReadContainer(fs::IBinaryStream& file, Container& c, const IImageParser::Va
     }
     c.pictures = file.ReadInt32();
     if (c.texb >= 3) c.imageType = file.ReadInt32();
-    if (c.texb >= 4) {
-        const u32 count = file.ReadUint32();
-        // Three numbers and at least a NUL each.
-        if (count > static_cast<u64>(BytesLeft(file)) / 13) {
-            LOG_ERROR("texture: the variant count is not usable");
-            return false;
-        }
-        c.variants.resize(count);
-        for (auto& record : c.variants) {
-            record.id    = file.ReadInt32();
-            record.key   = file.ReadInt32();
-            record.value = file.ReadUint32();
-            if (! ReadCString(file, record.json)) {
-                LOG_ERROR("texture: a variant record does not end");
-                return false;
-            }
-        }
-        ChooseVariants(c, holds);
-    }
-    c.row = WeFormatOfCode(c.formatCode);
-    if (c.row == nullptr) {
-        LOG_ERROR("texture: unknown pixel format code %d", c.formatCode);
+    return c.texb < 4 || ReadVariants(file, c, holds);
+}
+
+// Reads the fixed part of the container. False (with the reason logged) for a
+// file that is not a texture this reader understands.
+bool ReadContainer(fs::IBinaryStream& file, Container& c, const IImageParser::VariantCondition& holds)
+{
+    c.texv = ReadStamp(file, 'V', false);
+    if (c.texv < 0) {
+        LOG_ERROR("texture: no TEXV stamp at the start");
         return false;
     }
-    c.format = c.row->upload;
-    return true;
+    const auto after_texv = file.Tell();
+    c.texi = ReadStamp(file, 'I', false);
+    if (c.texi >= 0) return ReadImageHeader(file, c) && ReadPictureHeader(file, c, holds);
+    if (c.texv >= 5) {
+        LOG_ERROR("texture: no TEXI stamp where one belongs");
+        return false;
+    }
+    // A container from before TEXV0005 has no TEXI and no TEXB stamp: the fixed header follows
+    // TEXV directly, without the packed colour, and one picture's level table follows it, laid
+    // out as TEXB0001's.
+    if (! file.SeekSet(after_texv)) {
+        LOG_ERROR("texture: the header is cut short");
+        return false;
+    }
+    c.texi     = 0;
+    c.texb     = 1;
+    c.pictures = 1;
+    return ReadImageHeader(file, c);
 }
 
 ImageType DeclaredType(const Container& c)
