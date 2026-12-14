@@ -111,10 +111,14 @@ struct FullScreenDesktopPicture: Sendable {
     guard let thumbnail, let frame = DesktopPosterFrame.rgba(thumbnail), let image = frame.cgImage()
     else { return nil }
     let pixels = frame.pixels
-    let colors = GlassColorRange(stride(from: 0, to: pixels.count, by: 4).map { offset in
-      PanelColor(rgb: (UInt32(pixels[offset]) << 16) | (UInt32(pixels[offset + 1]) << 8) | UInt32(pixels[offset + 2]))
-    })
-    return Self(image: image, colors: colors)
+    let offsets = stride(from: pixels.startIndex, to: pixels.endIndex, by: 4)
+    let colors: [PanelColor] = offsets.map { offset -> PanelColor in
+      let red = UInt32(pixels[offset])
+      let green = UInt32(pixels[offset + 1])
+      let blue = UInt32(pixels[offset + 2])
+      return PanelColor(rgb: (red << 16) | (green << 8) | blue)
+    }
+    return Self(image: image, colors: GlassColorRange(colors))
   }
 
   private static func systemThumbnail(_ url: URL) -> CGImage? {
