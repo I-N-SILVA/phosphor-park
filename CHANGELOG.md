@@ -12,6 +12,110 @@ update offer shows the new version's localized notes. Settings → About shows i
 release history offline; the GitHub Release body repeats only the English notes.
 See [docs/release.md](docs/release.md) for how a version is cut.
 
+## [1.21.0](https://github.com/MMFoundation/WallpaperMachine/compare/v1.20.0...v1.21.0) (2026-12-14)
+
+### English
+
+This release makes it easier to find wallpapers by a favorite creator and keep a consistent look as you switch between wallpapers
+
+#### Highlights
+
+- Choose one set of color adjustments for all wallpapers without losing the settings for each one ([c432db6](https://github.com/MMFoundation/WallpaperMachine/commit/c432db6d7425ed18e0840ff60954310388d4232c))
+- Search by title or tag within a Steam Workshop author’s wallpapers ([503a5f5](https://github.com/MMFoundation/WallpaperMachine/commit/503a5f54745113c20d85e22846554d414748a702))
+- Add favorites from the wallpaper switcher and choose between animated previews and sharper still images (closes [#374](https://github.com/MMFoundation/WallpaperMachine/issues/374)) ([8b17bba](https://github.com/MMFoundation/WallpaperMachine/commit/8b17bba53a46dd87d024491fc0e97d9467515310), [b0e8dc4](https://github.com/MMFoundation/WallpaperMachine/commit/b0e8dc4e57db407c78f9582a1d51678acec2a742), [6ef8ce6](https://github.com/MMFoundation/WallpaperMachine/commit/6ef8ce6a99a2f4a6f3b877bcfebd37d4968a6bf1))
+
+#### Features
+
+- In Settings → Desktop & Lock Screen, adjust brightness, contrast, saturation and hue for all wallpapers, or turn the switch off to restore individual colors ([c432db6](https://github.com/MMFoundation/WallpaperMachine/commit/c432db6d7425ed18e0840ff60954310388d4232c))
+- Search an author’s titles and tags across pages, then go back to your previous Steam Workshop results without losing your place ([503a5f5](https://github.com/MMFoundation/WallpaperMachine/commit/503a5f54745113c20d85e22846554d414748a702))
+- Click the heart or press F to add or remove a favorite without leaving the wallpaper switcher ([8b17bba](https://github.com/MMFoundation/WallpaperMachine/commit/8b17bba53a46dd87d024491fc0e97d9467515310))
+- Turn off animated previews in Settings → General to keep a still image on the selected wallpaper in the switcher (closes [#374](https://github.com/MMFoundation/WallpaperMachine/issues/374)) ([b0e8dc4](https://github.com/MMFoundation/WallpaperMachine/commit/b0e8dc4e57db407c78f9582a1d51678acec2a742))
+- The menu bar panel shows the live frame rate below energy use when it can be measured reliably ([be9b581](https://github.com/MMFoundation/WallpaperMachine/commit/be9b581bc6c67760b14585dba9874cc221fcddaa))
+
+#### Improvements
+
+- On compatible Macs, MP4 wallpapers with hardware-decodable VP9 video can now play and show previews ([2a1df73](https://github.com/MMFoundation/WallpaperMachine/commit/2a1df731449ed74f71cda82ea0d0e644c9943b93))
+- Browsing pixiv now reuses pages loaded in advance instead of downloading them again ([f03ac1e](https://github.com/MMFoundation/WallpaperMachine/commit/f03ac1e9ab03f07006c4fb04aee61c7eb2cd92f6))
+
+#### Bug Fixes
+
+- A low-resolution animation no longer covers a sharper still image in the switcher unless you explicitly choose animated previews ([6ef8ce6](https://github.com/MMFoundation/WallpaperMachine/commit/6ef8ce6a99a2f4a6f3b877bcfebd37d4968a6bf1))
+- When the menu bar hides, the panel stays anchored where you clicked its icon ([3f3db92](https://github.com/MMFoundation/WallpaperMachine/commit/3f3db92332dd97922acfe9c05a3884cd84b2f6f2))
+- Older scene wallpapers with certain models or textures now load correctly, and their material colors follow property changes ([80c95dd](https://github.com/MMFoundation/WallpaperMachine/commit/80c95dd73baf059b3e4b1ceb8f194cffc8bfd0e5), [c3d7d94](https://github.com/MMFoundation/WallpaperMachine/commit/c3d7d946865f4d8d79a0cbf7ee04b4987192e781))
+- Particle effects in some scene wallpapers no longer freeze, drift out of place or fail to appear ([a203e3a](https://github.com/MMFoundation/WallpaperMachine/commit/a203e3a79ac8e04e9d0f451bde812cebccf75214), [616fbfd](https://github.com/MMFoundation/WallpaperMachine/commit/616fbfd9c8d84b3cb501ede71fe585d75cd3fc15))
+- Reconnecting a display restores the picture of a paused scene wallpaper without resuming playback ([d74ad15](https://github.com/MMFoundation/WallpaperMachine/commit/d74ad1574aca781d2f84fbc1831212043a4dfcd1))
+- Lyrics on web wallpapers follow playback more closely instead of appearing up to a second early ([95db45e](https://github.com/MMFoundation/WallpaperMachine/commit/95db45e9b71380223008f65024303ed6f89d8291))
+
+Thanks to [@Phirios](https://github.com/Phirios) for contributing to this release.
+
+### 简体中文
+
+这次更新让你更容易找到喜欢的作者发布的壁纸，也能让不同壁纸保持统一的色调
+
+#### 亮点
+
+- 为所有壁纸统一调色，同时保留每张壁纸原来的设置 ([c432db6](https://github.com/MMFoundation/WallpaperMachine/commit/c432db6d7425ed18e0840ff60954310388d4232c))
+- 在 Steam 创意工坊的作者页面按标题或标签搜索壁纸 ([503a5f5](https://github.com/MMFoundation/WallpaperMachine/commit/503a5f54745113c20d85e22846554d414748a702))
+- 直接在壁纸切换器中收藏壁纸，还能选择动态预览或更清晰的静态图 (closes [#374](https://github.com/MMFoundation/WallpaperMachine/issues/374)) ([8b17bba](https://github.com/MMFoundation/WallpaperMachine/commit/8b17bba53a46dd87d024491fc0e97d9467515310), [b0e8dc4](https://github.com/MMFoundation/WallpaperMachine/commit/b0e8dc4e57db407c78f9582a1d51678acec2a742), [6ef8ce6](https://github.com/MMFoundation/WallpaperMachine/commit/6ef8ce6a99a2f4a6f3b877bcfebd37d4968a6bf1))
+
+#### 新功能
+
+- 在设置 → 桌面与锁定屏幕中统一调整所有壁纸的亮度、对比度、饱和度和色相，关闭开关即可恢复各自的色彩设置 ([c432db6](https://github.com/MMFoundation/WallpaperMachine/commit/c432db6d7425ed18e0840ff60954310388d4232c))
+- 在作者的作品中跨页搜索标题和标签，返回 Steam 创意工坊时可以接着浏览之前的搜索结果 ([503a5f5](https://github.com/MMFoundation/WallpaperMachine/commit/503a5f54745113c20d85e22846554d414748a702))
+- 在壁纸切换器中点击爱心或按 F 键即可收藏或取消收藏 ([8b17bba](https://github.com/MMFoundation/WallpaperMachine/commit/8b17bba53a46dd87d024491fc0e97d9467515310))
+- 在设置 → 通用中关闭动态预览，让切换器中选中的壁纸显示静态图 (closes [#374](https://github.com/MMFoundation/WallpaperMachine/issues/374)) ([b0e8dc4](https://github.com/MMFoundation/WallpaperMachine/commit/b0e8dc4e57db407c78f9582a1d51678acec2a742))
+- 菜单栏面板会在能耗下方显示可准确测量的实时帧率 ([be9b581](https://github.com/MMFoundation/WallpaperMachine/commit/be9b581bc6c67760b14585dba9874cc221fcddaa))
+
+#### 改进
+
+- 支持硬件解码的 Mac 现在可以播放和预览使用 VP9 编码的 MP4 视频壁纸 ([2a1df73](https://github.com/MMFoundation/WallpaperMachine/commit/2a1df731449ed74f71cda82ea0d0e644c9943b93))
+- 浏览 pixiv 时会直接使用预加载的页面，不再重复下载 ([f03ac1e](https://github.com/MMFoundation/WallpaperMachine/commit/f03ac1e9ab03f07006c4fb04aee61c7eb2cd92f6))
+
+#### 问题修复
+
+- 启用更清晰的预览后，低分辨率动画不再遮住切换器中的清晰静态图，除非你明确选择动态预览 ([6ef8ce6](https://github.com/MMFoundation/WallpaperMachine/commit/6ef8ce6a99a2f4a6f3b877bcfebd37d4968a6bf1))
+- 菜单栏自动隐藏时，面板会停留在你点击图标的位置 ([3f3db92](https://github.com/MMFoundation/WallpaperMachine/commit/3f3db92332dd97922acfe9c05a3884cd84b2f6f2))
+- 修复了部分旧场景壁纸的模型或纹理无法加载、材质颜色不随属性调整而变化的问题 ([80c95dd](https://github.com/MMFoundation/WallpaperMachine/commit/80c95dd73baf059b3e4b1ceb8f194cffc8bfd0e5), [c3d7d94](https://github.com/MMFoundation/WallpaperMachine/commit/c3d7d946865f4d8d79a0cbf7ee04b4987192e781))
+- 修复了部分场景壁纸中的粒子效果停滞、偏移或无法显示的问题 ([a203e3a](https://github.com/MMFoundation/WallpaperMachine/commit/a203e3a79ac8e04e9d0f451bde812cebccf75214), [616fbfd](https://github.com/MMFoundation/WallpaperMachine/commit/616fbfd9c8d84b3cb501ede71fe585d75cd3fc15))
+- 重新连接显示器后，已暂停的场景壁纸会恢复显示并保持暂停 ([d74ad15](https://github.com/MMFoundation/WallpaperMachine/commit/d74ad1574aca781d2f84fbc1831212043a4dfcd1))
+- 网页壁纸的歌词与播放进度更同步，不再提前近一秒显示 ([95db45e](https://github.com/MMFoundation/WallpaperMachine/commit/95db45e9b71380223008f65024303ed6f89d8291))
+
+感谢 [@Phirios](https://github.com/Phirios) 为本版本做出的贡献。
+
+### 한국어
+
+이번 업데이트에서는 좋아하는 제작자의 배경화면을 더 쉽게 찾고, 배경화면을 바꿔도 일관된 색감을 유지할 수 있습니다
+
+#### 주요 변경 사항
+
+- 각 배경화면의 설정을 그대로 두고 모든 배경화면에 같은 색상 조정을 적용할 수 있습니다 ([c432db6](https://github.com/MMFoundation/WallpaperMachine/commit/c432db6d7425ed18e0840ff60954310388d4232c))
+- Steam 창작마당에서 특정 제작자의 배경화면만 제목이나 태그로 검색할 수 있습니다 ([503a5f5](https://github.com/MMFoundation/WallpaperMachine/commit/503a5f54745113c20d85e22846554d414748a702))
+- 배경화면 전환기에서 바로 즐겨찾기에 추가하고 움직이는 미리보기와 더 선명한 정지 이미지 중에서 선택할 수 있습니다 (closes [#374](https://github.com/MMFoundation/WallpaperMachine/issues/374)) ([8b17bba](https://github.com/MMFoundation/WallpaperMachine/commit/8b17bba53a46dd87d024491fc0e97d9467515310), [b0e8dc4](https://github.com/MMFoundation/WallpaperMachine/commit/b0e8dc4e57db407c78f9582a1d51678acec2a742), [6ef8ce6](https://github.com/MMFoundation/WallpaperMachine/commit/6ef8ce6a99a2f4a6f3b877bcfebd37d4968a6bf1))
+
+#### 새로운 기능
+
+- 설정 → 데스크탑 및 잠금 화면에서 모든 배경화면의 밝기, 대비, 채도, 색조를 조정하고 스위치를 끄면 개별 색상 설정으로 돌아갑니다 ([c432db6](https://github.com/MMFoundation/WallpaperMachine/commit/c432db6d7425ed18e0840ff60954310388d4232c))
+- 제작자의 여러 페이지에서 제목과 태그를 검색한 뒤 Steam 창작마당의 이전 검색 결과에서 보던 위치로 돌아갈 수 있습니다 ([503a5f5](https://github.com/MMFoundation/WallpaperMachine/commit/503a5f54745113c20d85e22846554d414748a702))
+- 배경화면 전환기를 닫지 않고 하트를 클릭하거나 F 키를 눌러 즐겨찾기에 추가하거나 해제할 수 있습니다 ([8b17bba](https://github.com/MMFoundation/WallpaperMachine/commit/8b17bba53a46dd87d024491fc0e97d9467515310))
+- 설정 → 일반에서 움직이는 미리보기를 끄면 전환기에서 선택한 배경화면이 정지 이미지로 표시됩니다 (closes [#374](https://github.com/MMFoundation/WallpaperMachine/issues/374)) ([b0e8dc4](https://github.com/MMFoundation/WallpaperMachine/commit/b0e8dc4e57db407c78f9582a1d51678acec2a742))
+- 메뉴 막대 패널에서 프레임률을 정확히 측정할 수 있을 때 에너지 사용량 아래에 실시간 프레임률을 표시합니다 ([be9b581](https://github.com/MMFoundation/WallpaperMachine/commit/be9b581bc6c67760b14585dba9874cc221fcddaa))
+
+#### 개선 사항
+
+- 하드웨어 디코딩을 지원하는 Mac에서 VP9으로 인코딩된 MP4 배경화면을 재생하고 미리 볼 수 있습니다 ([2a1df73](https://github.com/MMFoundation/WallpaperMachine/commit/2a1df731449ed74f71cda82ea0d0e644c9943b93))
+- pixiv를 탐색할 때 미리 불러온 페이지를 다시 다운로드하지 않고 사용합니다 ([f03ac1e](https://github.com/MMFoundation/WallpaperMachine/commit/f03ac1e9ab03f07006c4fb04aee61c7eb2cd92f6))
+
+#### 버그 수정
+
+- 더 선명한 미리보기를 켜면 움직이는 미리보기를 직접 선택하지 않는 한 전환기에서 저해상도 애니메이션이 선명한 정지 이미지를 가리지 않습니다 ([6ef8ce6](https://github.com/MMFoundation/WallpaperMachine/commit/6ef8ce6a99a2f4a6f3b877bcfebd37d4968a6bf1))
+- 메뉴 막대가 자동으로 숨겨져도 패널은 아이콘을 클릭한 위치에 유지됩니다 ([3f3db92](https://github.com/MMFoundation/WallpaperMachine/commit/3f3db92332dd97922acfe9c05a3884cd84b2f6f2))
+- 일부 오래된 장면 배경화면에서 모델이나 텍스처를 불러오지 못하고 속성을 변경해도 재질 색상이 바뀌지 않던 문제를 해결했습니다 ([80c95dd](https://github.com/MMFoundation/WallpaperMachine/commit/80c95dd73baf059b3e4b1ceb8f194cffc8bfd0e5), [c3d7d94](https://github.com/MMFoundation/WallpaperMachine/commit/c3d7d946865f4d8d79a0cbf7ee04b4987192e781))
+- 일부 장면 배경화면에서 입자 효과가 멈추거나 위치를 벗어나거나 나타나지 않던 문제를 해결했습니다 ([a203e3a](https://github.com/MMFoundation/WallpaperMachine/commit/a203e3a79ac8e04e9d0f451bde812cebccf75214), [616fbfd](https://github.com/MMFoundation/WallpaperMachine/commit/616fbfd9c8d84b3cb501ede71fe585d75cd3fc15))
+- 디스플레이를 다시 연결하면 일시 정지한 장면 배경화면이 재생을 재개하지 않고 다시 표시됩니다 ([d74ad15](https://github.com/MMFoundation/WallpaperMachine/commit/d74ad1574aca781d2f84fbc1831212043a4dfcd1))
+- 웹 배경화면의 가사가 최대 1초 일찍 나타나던 문제를 해결해 재생 진행 상황과 더 잘 맞습니다 ([95db45e](https://github.com/MMFoundation/WallpaperMachine/commit/95db45e9b71380223008f65024303ed6f89d8291))
+
+이번 릴리스에 기여해 주신 [@Phirios](https://github.com/Phirios) 님께 감사드립니다.
+
 ## [1.20.0](https://github.com/MMFoundation/WallpaperMachine/compare/v1.19.0...v1.20.0) (2026-12-11)
 
 ### English

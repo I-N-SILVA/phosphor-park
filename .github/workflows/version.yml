@@ -80,10 +80,10 @@ jobs:
           RELEASE_NOTES_GITHUB_TOKEN: ${{ github.token }}
           NOTES_FROM: ${{ github.event.inputs.notes_from }}
         # The tag does not exist yet, so the range ends at HEAD. The bump commit
-        # itself is never part of the notes it describes. Without the key, or when the
-        # model fails, nothing is committed or tagged; re-run the job.
+        # itself is never part of the notes it describes. Reuse a validated localized
+        # section as Build does; if it is missing, generation must succeed before tagging.
         run: |
-          args=(--tag "$TAG" --to HEAD --ai --changelog --apply)
+          args=(--tag "$TAG" --to HEAD --ai --release-body --changelog --apply)
           if [ -n "$NOTES_FROM" ]; then args+=(--previous "$NOTES_FROM"); fi
           python3 scripts/release_notes.py "${args[@]}"
 
