@@ -26,6 +26,7 @@ final class SettingsRecordingBridge: LayoutSnapshotBridge {
   var sceneDisplayFramingCalls: [Bool] = []
   var sceneResolutionCalls: [String] = []
   var sceneQualityCalls: [BridgeSceneQuality] = []
+  var globalColorCalls: [GlobalColorAdjustments?] = []
   var verboseLoggingCalls: [Bool] = []
   var audioResponseTuningCalls: [AudioResponseTuningCall] = []
   var audioResponseTargetAppCalls: [String?] = []
@@ -88,6 +89,10 @@ final class SettingsRecordingBridge: LayoutSnapshotBridge {
 
   override func setSceneQuality(quality: BridgeSceneQuality) async throws -> BridgeSnapshotBundle {
     try await record({ $0.sceneQualityCalls.append(quality) }) { $0.sceneQuality = quality }
+  }
+
+  override func setGlobalColorAdjustments(colors: GlobalColorAdjustments?) async throws -> BridgeSnapshotBundle {
+    try await record({ $0.globalColorCalls.append(colors) }) { $0.globalColorAdjustments = colors }
   }
 
   override func setVerboseLogging(enabled: Bool) async throws -> BridgeSnapshotBundle {

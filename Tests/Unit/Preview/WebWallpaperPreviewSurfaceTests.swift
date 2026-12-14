@@ -31,11 +31,11 @@ final class WebWallpaperPreviewSurfaceTests: XCTestCase {
 
     private func makeSurface(generation: UInt64, inspectable: Bool = false,
                              properties: String = WebWallpaperPreviewSurfaceTests.defaultProperties,
-                             language: String? = nil) throws -> WebWallpaperPreviewSurface {
+                             language: String? = nil, engineOptions: BridgeEngineOptionValues? = nil) throws -> WebWallpaperPreviewSurface {
         let request = try WallpaperPreviewRequest(.init(wallpaperId: "preview", title: "Preview", kind: .webpage,
             projectPath: project.path, entryFile: "index.html", assetsPath: project.path,
             propertiesJson: properties,
-            fps: 30, scalingMode: .fill, scalingFactor: 1, volume: 0.5, engineOptions: nil, lutPath: nil,
+            fps: 30, scalingMode: .fill, scalingFactor: 1, volume: 0.5, engineOptions: engineOptions, lutPath: nil,
             sceneQuality: .wallpaperEngineDefault))
         let assets = UserAssetStore(projectURL: project, wallpaperId: "preview",
             managed: ManagedUserAssetStore(root: root.appendingPathComponent("UserAssets")))
@@ -110,6 +110,17 @@ final class WebWallpaperPreviewSurfaceTests: XCTestCase {
         defer { closed.stop(); open.stop() }
         XCTAssertFalse(closed.page.webView.isInspectable)
         XCTAssertTrue(open.page.webView.isInspectable)
+    }
+
+    func testWebPreviewStartsWithGlobalColorsAndClearsThemInPlace() throws {
+        let options = BridgeSnapshotFixtures.engineOptionValues(colorEnabled: true, brightness: 30)
+        let surface = try makeSurface(generation: 1, engineOptions: options)
+        defer { surface.stop() }
+        let layer = try XCTUnwrap(surface.page.webView.layer)
+        XCTAssertFalse(layer.filters?.isEmpty ?? true)
+        try surface.applyEngineOptions(.identity)
+        XCTAssertNil(layer.filters)
+        XCTAssertEqual(surface.page.documentGeneration, 0)
     }
 
     func testWebPreviewIsMutedIsolatedAndDeliversTypedPropertiesWithoutAWindow() async throws {

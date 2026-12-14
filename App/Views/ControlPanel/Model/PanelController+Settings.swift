@@ -13,11 +13,16 @@ import UniformTypeIdentifiers
 /// choices, muting, the low-battery level, app rules, hiding after applying) are not here.
 enum RenderingSetting: String, CaseIterable, Sendable {
   case batteryMode, batteryRenderScale, batteryTargetFps, frameRateCap, qualityPreset, renderScale
-  case metalFXUpscaling
+  case metalFXUpscaling, globalColorAdjustments
   case sceneOptimization, sceneOnDemand
   case sceneVideoPlaneSampling, sceneDisplayFraming, sceneResolution
   case sceneMSAA, sceneShadows, sceneVolumetrics, sceneReflections, scenePostProcessing
   case lowPowerModeAction, thermalAction, lowBatteryAction
+}
+
+extension GlobalColorAdjustments {
+  static let neutral = GlobalColorAdjustments(
+    colorEnabled: false, brightness: 50, contrast: 50, saturation: 50, hueShift: 50)
 }
 
 /// Every key of the old `setting` action as its own typed setter, plus the app rules and the small
@@ -97,6 +102,18 @@ extension PanelController {
   }
 
   // MARK: Desktop and lock screen
+
+  var globalColors: GlobalColorAdjustments {
+    store.settingsSnapshot.globalColorAdjustments ?? .neutral
+  }
+
+  func changeGlobalColors(_ edit: (inout GlobalColorAdjustments) -> Void) async throws {
+    try await change(.globalColorAdjustments) {
+      var colors = globalColors
+      edit(&colors)
+      try await store.setGlobalColorAdjustmentsAsync(colors == .neutral ? nil : colors)
+    }
+  }
 
   /// `writeDesktopPicture`. Refused in both directions while the animated lock screen owns the picture.
   func setWritesDesktopPicture(_ writes: Bool) async throws {

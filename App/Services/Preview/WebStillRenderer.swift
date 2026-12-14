@@ -90,9 +90,10 @@ enum WebStillRenderer {
         let image = try await snapshot(of: page.webView, timeout: configuration.answerTimeout)
         // A load blocked while the snapshot was taken counts as well.
         try blocked.refuse()
+        let colors = page.colors
         return try await Task.detached(priority: .utility) {
             guard !DesktopWallpaperFrames.isBlank(image) else { throw Failure(reason: "the page drew a blank frame") }
-            return try VideoPoster.encode(image)
+            return try VideoPoster.encode(colors.rendered(image))
         }.value
     }
 

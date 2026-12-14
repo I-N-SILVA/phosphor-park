@@ -175,6 +175,9 @@ extension DesktopPosterLook {
         inputs["kind"] = String(describing: kind)
         inputs["scaling"] = "\(row.scalingMode) \(row.scalingFactor) \(monitor.scalingMode)"
         inputs["screen"] = "\(screen.frame.width)x\(screen.frame.height)@\(screen.scale)"
+        if let colors = settings.globalColorAdjustments, colors.colorEnabled {
+            inputs["globalColors"] = "\(colors.brightness) \(colors.contrast) \(colors.saturation) \(colors.hueShift)"
+        }
         inputs["renderScale"] = "\(settings.renderScale)"
         inputs["sceneResolution"] = settings.sceneResolution
         inputs["sceneQuality"] =

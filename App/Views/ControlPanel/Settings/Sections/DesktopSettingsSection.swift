@@ -169,6 +169,7 @@ struct DesktopSettingsSection: View {
           }
         }
       }
+      WallpaperColorSettingsGroup()
       SettingsGroup(Self.lockScreen, in: .desktop) {
         SettingsRow(Self.lockScreenSwitch) { SettingsSwitchControl(key: .lockScreenEnabled) }
         SettingsRow(Self.lockScreenSource) { NativeWallpaperSourceControl(kind: .lockScreen) }
@@ -318,4 +319,60 @@ struct DesktopSettingsSection: View {
     }
   }
 
+}
+
+struct WallpaperColorSettingsGroup: View {
+  private static let group = SettingsItem.Group("color-adjustments", title: "Color adjustments")
+  private static let sliders: [(item: SettingsItem, field: WritableKeyPath<GlobalColorAdjustments, Double>)] = [
+    (SettingsItem(id: "desktop.brightness", section: .desktop, group: group, title: "Brightness"), \.brightness),
+    (SettingsItem(id: "desktop.contrast", section: .desktop, group: group, title: "Contrast"), \.contrast),
+    (SettingsItem(id: "desktop.saturation", section: .desktop, group: group, title: "Saturation"), \.saturation),
+    (SettingsItem(id: "desktop.hue-shift", section: .desktop, group: group, title: "Hue shift"), \.hueShift),
+  ]
+  private static let applyToAll = SettingsItem(
+    id: "desktop.global-color-adjustments", section: .desktop, group: group,
+    title: "Use the same color adjustments for all wallpapers",
+    note: "Turn this off to use each wallpaper’s own color adjustments again.",
+    keywords: sliders.map(\.item.title))
+  static let items = [applyToAll] + sliders.map(\.item)
+
+  @MainActor
+  static func unofferedItems(_ controller: PanelController) -> Set<String> {
+    controller.settings.isOn(.globalColorAdjustments) ? [] : Set(sliders.map(\.item.id))
+  }
+
+  @Environment(PanelController.self) private var controller
+
+  var body: some View {
+    let colors = controller.globalColors
+    let enabled = controller.settings.isOn(.globalColorAdjustments)
+    SettingsGroup(Self.group, in: .desktop) {
+      SettingsRow(Self.applyToAll) {
+        if enabled {
+          Button("Reset") {
+            controller.settings.perform("resetGlobalColors") {
+              try await controller.changeGlobalColors {
+                $0 = .neutral
+                $0.colorEnabled = true
+              }
+            }
+          }
+          .disabled(controller.settings.isLocked())
+        }
+        SettingsSwitchControl(key: .globalColorAdjustments)
+      }
+      if enabled {
+        ForEach(Self.sliders, id: \.item.id) { slider in
+          SettingsRow(slider.item) {
+            SettingsSliderControl(
+              key: slider.item.id, saved: Int(colors[keyPath: slider.field].rounded()), range: 0...100,
+              readout: { String($0) }
+            ) { value in
+              try await controller.changeGlobalColors { $0[keyPath: slider.field] = Double(value) }
+            }
+          }
+        }
+      }
+    }
+  }
 }

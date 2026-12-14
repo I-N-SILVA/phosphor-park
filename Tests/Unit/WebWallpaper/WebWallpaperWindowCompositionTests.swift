@@ -31,6 +31,64 @@ final class WebWallpaperWindowCompositionTests: XCTestCase {
     return WebWallpaperWindow(frame: NSRect(x: 0, y: 0, width: 160, height: 120), page: page)
   }
 
+  func testWebColorsOnALiveLayerAndItsPosterMatchWithoutFilteringAtIdentity() throws {
+    guard let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal is unavailable") }
+    let queue = try XCTUnwrap(device.makeCommandQueue())
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: 8, height: 8, mipmapped: false)
+    descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
+    descriptor.storageMode = .shared
+    let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+    let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+    let renderer = CARenderer(mtlTexture: texture, options: [
+      kCARendererMetalCommandQueue: queue, kCARendererColorSpace: space,
+    ])
+    let root = CALayer(), page = CALayer()
+    root.frame = CGRect(x: 0, y: 0, width: 8, height: 8)
+    page.frame = root.bounds
+    let red = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)
+    page.backgroundColor = red
+    root.addSublayer(page)
+    renderer.layer = root
+    renderer.bounds = root.bounds
+    let context = try XCTUnwrap(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8,
+      bytesPerRow: 32, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.setFillColor(red)
+    context.fill(root.bounds)
+    let image = try XCTUnwrap(context.makeImage())
+    let samples: [(WallpaperEngineOptions, [Int])] = [
+      (.init(colorEnabled: true, brightness: 25), [64, 0, 0]),
+      (.init(colorEnabled: true, contrast: 12.5), [191, 64, 64]),
+      (.init(colorEnabled: true, saturation: 12.5), [155, 27, 27]),
+      (.init(colorEnabled: true, hueShift: 50 + 100 / 3), [0, 255, 0]),
+      (.init(colorEnabled: true), [255, 0, 0]),
+      (.init(colorEnabled: false, brightness: 0), [255, 0, 0]),
+    ]
+    for (options, expected) in samples {
+      let colors = WebWallpaperColors(options)
+      colors.apply(to: page)
+      CATransaction.flush()
+      renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+      renderer.addUpdate(root.bounds)
+      renderer.render()
+      renderer.endFrame()
+      let fence = try XCTUnwrap(queue.makeCommandBuffer())
+      fence.commit()
+      fence.waitUntilCompleted()
+      var bgra = [UInt8](repeating: 0, count: 4)
+      texture.getBytes(&bgra, bytesPerRow: 4, from: MTLRegionMake2D(4, 4, 1, 1), mipmapLevel: 0)
+      let poster = try XCTUnwrap(DesktopPosterFrame.rgba(colors.rendered(image)))
+      for i in 0..<3 {
+        XCTAssertEqual(Int(bgra[2 - i]), expected[i], accuracy: 2, "layer: \(options)")
+        XCTAssertEqual(Int(poster.pixels[i]), expected[i], accuracy: 2, "poster: \(options)")
+      }
+      if options.isColorIdentity {
+        XCTAssertNil(page.filters)
+        XCTAssertTrue(colors.rendered(image) === image)
+      }
+    }
+  }
+
   func testDesktopWebSurfaceOptsOutOfTransitionFlattening() async throws {
     let window = makeWindow()
     defer { window.close() }

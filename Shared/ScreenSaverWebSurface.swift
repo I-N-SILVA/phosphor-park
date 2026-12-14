@@ -47,6 +47,14 @@ final class ScreenSaverWebSurface: NSObject, WKNavigationDelegate, WKUIDelegate 
   private let window: SchedulingWindow
   /// The layer `attach(to:)` placed in the exported tree.
   private var exported: CALayer?
+  /// The exported root also holds the raw backing frame, so a paused page can change
+  /// colour without waking WebKit or retaining a second copy of that frame.
+  var colors = WebWallpaperColors.identity {
+    didSet {
+      guard !isStopped, colors != oldValue else { return }
+      colors.apply(to: exported?.superlayer)
+    }
+  }
   private let proxy = MessageProxy()
   private var properties: [String: Any]
   private var propertiesJSON: String
@@ -214,6 +222,7 @@ final class ScreenSaverWebSurface: NSObject, WKNavigationDelegate, WKUIDelegate 
     CATransaction.flush()
     guard layer.superlayer === root else { throw Failure.unavailable }
     exported = layer
+    if colors != .identity { colors.apply(to: root) }
   }
 
   func start(completion: @escaping (Error?) -> Void) {
@@ -598,6 +607,7 @@ final class ScreenSaverWebSurface: NSObject, WKNavigationDelegate, WKUIDelegate 
     webView.navigationDelegate = nil
     webView.uiDelegate = nil
     webView.removeFromSuperview()
+    if colors != .identity { WebWallpaperColors.identity.apply(to: exported?.superlayer) }
     exported?.removeFromSuperlayer()
     exported = nil
     if webView.responds(to: NSSelectorFromString("_close")) { webView.perform(NSSelectorFromString("_close")) }

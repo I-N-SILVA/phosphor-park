@@ -330,6 +330,35 @@ final class WallpaperPreviewLivePropertiesTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(h.surfaces.first).applied.isEmpty)
     }
 
+    func testGlobalColorsReachEveryOpenPreviewAndTurningThemOffRestoresItsOwnOptions() async throws {
+        for kind in [BridgeWallpaperKind.webpage, .video, .projectScene] {
+            let h = make(kind: kind, draft: "{}")
+            let original = kind == .webpage ? nil : BridgeSnapshotFixtures.engineOptionValues(flipHorizontal: true)
+            h.engineOptions = original
+            await h.show()
+            let surface = try XCTUnwrap(h.surfaces.first)
+            h.session.togglePause()
+            let adjusted = BridgeSnapshotFixtures.engineOptionValues(
+                colorEnabled: true, brightness: 25, flipHorizontal: kind != .webpage)
+            h.engineOptions = adjusted
+            h.session.globalColorsDidChange()
+            await settle()
+            XCTAssertEqual(surface.appliedEngineOptions, [WallpaperEngineOptions(adjusted)])
+
+            h.engineOptions = original
+            h.session.globalColorsDidChange()
+            await settle()
+            h.session.globalColorsDidChange()
+            await settle()
+            XCTAssertEqual(surface.appliedEngineOptions, [
+                WallpaperEngineOptions(adjusted), original.map(WallpaperEngineOptions.init) ?? .identity,
+            ])
+            XCTAssertTrue(surface.applied.isEmpty)
+            XCTAssertTrue(surface.paused)
+            XCTAssertEqual(h.surfaces.count, 1)
+        }
+    }
+
     func testAWebPreviewKeepsItsFileEntriesAndFollowsTheRest() async throws {
         let started = #"{"choice":{"type":"combo","value":2},"pic":{"type":"file","value":"/old/a.png"}}"#
         let h = make(kind: .webpage, draft: started, frozen: ["pic"])

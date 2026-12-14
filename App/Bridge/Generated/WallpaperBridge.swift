@@ -1279,6 +1279,8 @@ public protocol WallpaperBridgeProtocol : AnyObject {
      */
     func setFrameRateCap(cap: UInt32?) async throws  -> BridgeSnapshotBundle
 
+    func setGlobalColorAdjustments(colors: GlobalColorAdjustments?) async throws  -> BridgeSnapshotBundle
+
     /**
      * Names the languages a wallpaper's own translated labels are read in,
      * most preferred first, as Wallpaper Engine locale codes such as `zh-chs`
@@ -3403,6 +3405,23 @@ open func setFrameRateCap(cap: UInt32?)async throws  -> BridgeSnapshotBundle {
                 uniffi_wallpaper_bridge_fn_method_wallpaperbridge_set_frame_rate_cap(
                     self.uniffiClonePointer(),
                     FfiConverterOptionUInt32.lower(cap)
+                )
+            },
+            pollFunc: ffi_wallpaper_bridge_rust_future_poll_rust_buffer,
+            completeFunc: ffi_wallpaper_bridge_rust_future_complete_rust_buffer,
+            freeFunc: ffi_wallpaper_bridge_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeBridgeSnapshotBundle.lift,
+            errorHandler: FfiConverterTypeBridgeError.lift
+        )
+}
+
+open func setGlobalColorAdjustments(colors: GlobalColorAdjustments?)async throws  -> BridgeSnapshotBundle {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_wallpaper_bridge_fn_method_wallpaperbridge_set_global_color_adjustments(
+                    self.uniffiClonePointer(),
+                    FfiConverterOptionTypeGlobalColorAdjustments.lower(colors)
                 )
             },
             pollFunc: ffi_wallpaper_bridge_rust_future_poll_rust_buffer,
@@ -6185,8 +6204,7 @@ public struct BridgeLockScreenScene {
     public var propertiesJson: String?
     public var paused: Bool
     /**
-     * Wallpaper Engine's per-wallpaper options as saved, for scenes and plain videos; `None`
-     * for web pages, which have none.
+     * Committed options with global colors applied. Web pages only receive global colors.
      */
     public var engineOptions: BridgeEngineOptionValues?
     /**
@@ -6225,8 +6243,7 @@ public struct BridgeLockScreenScene {
          * Flat renderer overrides, or decorated `{id: {value, type, ...}}` web options.
          */propertiesJson: String?, paused: Bool,
         /**
-         * Wallpaper Engine's per-wallpaper options as saved, for scenes and plain videos; `None`
-         * for web pages, which have none.
+         * Committed options with global colors applied. Web pages only receive global colors.
          */engineOptions: BridgeEngineOptionValues?,
         /**
          * The scene quality the scene loads with; `None` for videos and web pages.
@@ -6899,7 +6916,7 @@ public struct BridgeNativeVideoWallpaper {
     public var scalingMode: BridgeScalingMode
     public var scalingFactor: Double
     /**
-     * Wallpaper Engine's per-wallpaper options as saved for this wallpaper.
+     * Committed options with global colors applied.
      */
     public var engineOptions: BridgeEngineOptionValues
     /**
@@ -6943,7 +6960,7 @@ public struct BridgeNativeVideoWallpaper {
          * this display by the activation rules.
          */paused: Bool, volume: Float, muted: Bool, scalingMode: BridgeScalingMode, scalingFactor: Double,
         /**
-         * Wallpaper Engine's per-wallpaper options as saved for this wallpaper.
+         * Committed options with global colors applied.
          */engineOptions: BridgeEngineOptionValues,
         /**
          * Absolute path of the chosen image filter's `.tex`, present only when the file exists.
@@ -9176,6 +9193,7 @@ public struct BridgeSettingsSnapshot {
      * capture (`None` = all system audio excluding this app).
      */
     public var audioResponseTargetApp: String?
+    public var globalColorAdjustments: GlobalColorAdjustments?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -9284,7 +9302,7 @@ public struct BridgeSettingsSnapshot {
         /**
          * Optional target application bundle identifier for per-app system audio
          * capture (`None` = all system audio excluding this app).
-         */audioResponseTargetApp: String?) {
+         */audioResponseTargetApp: String?, globalColorAdjustments: GlobalColorAdjustments? = nil) {
         self.displays = displays
         self.launchAtLoginAvailable = launchAtLoginAvailable
         self.launchAtLoginEnabled = launchAtLoginEnabled
@@ -9321,6 +9339,7 @@ public struct BridgeSettingsSnapshot {
         self.audioResponseNoiseFloorDb = audioResponseNoiseFloorDb
         self.audioResponseSmoothing = audioResponseSmoothing
         self.audioResponseTargetApp = audioResponseTargetApp
+        self.globalColorAdjustments = globalColorAdjustments
     }
 }
 
@@ -9436,6 +9455,9 @@ extension BridgeSettingsSnapshot: Equatable, Hashable {
         if lhs.audioResponseTargetApp != rhs.audioResponseTargetApp {
             return false
         }
+        if lhs.globalColorAdjustments != rhs.globalColorAdjustments {
+            return false
+        }
         return true
     }
 
@@ -9476,6 +9498,7 @@ extension BridgeSettingsSnapshot: Equatable, Hashable {
         hasher.combine(audioResponseNoiseFloorDb)
         hasher.combine(audioResponseSmoothing)
         hasher.combine(audioResponseTargetApp)
+        hasher.combine(globalColorAdjustments)
     }
 }
 
@@ -9522,7 +9545,8 @@ public struct FfiConverterTypeBridgeSettingsSnapshot: FfiConverterRustBuffer {
                 audioResponseSensitivity: FfiConverterFloat.read(from: &buf),
                 audioResponseNoiseFloorDb: FfiConverterFloat.read(from: &buf),
                 audioResponseSmoothing: FfiConverterFloat.read(from: &buf),
-                audioResponseTargetApp: FfiConverterOptionString.read(from: &buf)
+                audioResponseTargetApp: FfiConverterOptionString.read(from: &buf),
+                globalColorAdjustments: FfiConverterOptionTypeGlobalColorAdjustments.read(from: &buf)
         )
     }
 
@@ -9563,6 +9587,7 @@ public struct FfiConverterTypeBridgeSettingsSnapshot: FfiConverterRustBuffer {
         FfiConverterFloat.write(value.audioResponseNoiseFloorDb, into: &buf)
         FfiConverterFloat.write(value.audioResponseSmoothing, into: &buf)
         FfiConverterOptionString.write(value.audioResponseTargetApp, into: &buf)
+        FfiConverterOptionTypeGlobalColorAdjustments.write(value.globalColorAdjustments, into: &buf)
     }
 }
 
@@ -10646,8 +10671,7 @@ public struct BridgeWallpaperPreview {
     public var scalingFactor: Double
     public var volume: Float
     /**
-     * Wallpaper Engine's per-wallpaper options with the draft and the pending
-     * values in them; `None` for a web page.
+     * Draft and pending options with global colors applied. Web pages only receive global colors.
      */
     public var engineOptions: BridgeEngineOptionValues?
     /**
@@ -10664,8 +10688,7 @@ public struct BridgeWallpaperPreview {
     // declare one manually.
     public init(wallpaperId: String, title: String, kind: BridgeWallpaperKind, projectPath: String, entryFile: String, assetsPath: String, propertiesJson: String, fps: UInt32, scalingMode: BridgeScalingMode, scalingFactor: Double, volume: Float,
         /**
-         * Wallpaper Engine's per-wallpaper options with the draft and the pending
-         * values in them; `None` for a web page.
+         * Draft and pending options with global colors applied. Web pages only receive global colors.
          */engineOptions: BridgeEngineOptionValues?,
         /**
          * The absolute path of the chosen image filter's `.tex` file, present
@@ -10872,6 +10895,7 @@ public struct BridgeWebWallpaper {
      * which follows the wallpaper's audio-response setting.
      */
     public var propertiesJson: String
+    public var engineOptions: BridgeEngineOptionValues?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -10909,7 +10933,7 @@ public struct BridgeWebWallpaper {
          * `fileType`, `fileFilter` and (directories) `mode`. Projects that declare
          * `supportsaudioprocessing` also get the built-in `"audioprocessing"` bool,
          * which follows the wallpaper's audio-response setting.
-         */propertiesJson: String) {
+         */propertiesJson: String, engineOptions: BridgeEngineOptionValues? = nil) {
         self.displayId = displayId
         self.startupRevision = startupRevision
         self.displayKey = displayKey
@@ -10926,6 +10950,7 @@ public struct BridgeWebWallpaper {
         self.audioResponseEnabled = audioResponseEnabled
         self.mediaIntegrationEnabled = mediaIntegrationEnabled
         self.propertiesJson = propertiesJson
+        self.engineOptions = engineOptions
     }
 }
 
@@ -10981,6 +11006,9 @@ extension BridgeWebWallpaper: Equatable, Hashable {
         if lhs.propertiesJson != rhs.propertiesJson {
             return false
         }
+        if lhs.engineOptions != rhs.engineOptions {
+            return false
+        }
         return true
     }
 
@@ -11001,6 +11029,7 @@ extension BridgeWebWallpaper: Equatable, Hashable {
         hasher.combine(audioResponseEnabled)
         hasher.combine(mediaIntegrationEnabled)
         hasher.combine(propertiesJson)
+        hasher.combine(engineOptions)
     }
 }
 
@@ -11027,7 +11056,8 @@ public struct FfiConverterTypeBridgeWebWallpaper: FfiConverterRustBuffer {
                 muted: FfiConverterBool.read(from: &buf),
                 audioResponseEnabled: FfiConverterBool.read(from: &buf),
                 mediaIntegrationEnabled: FfiConverterBool.read(from: &buf),
-                propertiesJson: FfiConverterString.read(from: &buf)
+                propertiesJson: FfiConverterString.read(from: &buf),
+                engineOptions: FfiConverterOptionTypeBridgeEngineOptionValues.read(from: &buf)
         )
     }
 
@@ -11048,6 +11078,7 @@ public struct FfiConverterTypeBridgeWebWallpaper: FfiConverterRustBuffer {
         FfiConverterBool.write(value.audioResponseEnabled, into: &buf)
         FfiConverterBool.write(value.mediaIntegrationEnabled, into: &buf)
         FfiConverterString.write(value.propertiesJson, into: &buf)
+        FfiConverterOptionTypeBridgeEngineOptionValues.write(value.engineOptions, into: &buf)
     }
 }
 
@@ -11064,6 +11095,96 @@ public func FfiConverterTypeBridgeWebWallpaper_lift(_ buf: RustBuffer) throws ->
 #endif
 public func FfiConverterTypeBridgeWebWallpaper_lower(_ value: BridgeWebWallpaper) -> RustBuffer {
     return FfiConverterTypeBridgeWebWallpaper.lower(value)
+}
+
+
+public struct GlobalColorAdjustments {
+    public var colorEnabled: Bool
+    public var brightness: Double
+    public var contrast: Double
+    public var saturation: Double
+    public var hueShift: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(colorEnabled: Bool, brightness: Double, contrast: Double, saturation: Double, hueShift: Double) {
+        self.colorEnabled = colorEnabled
+        self.brightness = brightness
+        self.contrast = contrast
+        self.saturation = saturation
+        self.hueShift = hueShift
+    }
+}
+
+
+
+extension GlobalColorAdjustments: Equatable, Hashable {
+    public static func ==(lhs: GlobalColorAdjustments, rhs: GlobalColorAdjustments) -> Bool {
+        if lhs.colorEnabled != rhs.colorEnabled {
+            return false
+        }
+        if lhs.brightness != rhs.brightness {
+            return false
+        }
+        if lhs.contrast != rhs.contrast {
+            return false
+        }
+        if lhs.saturation != rhs.saturation {
+            return false
+        }
+        if lhs.hueShift != rhs.hueShift {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(colorEnabled)
+        hasher.combine(brightness)
+        hasher.combine(contrast)
+        hasher.combine(saturation)
+        hasher.combine(hueShift)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeGlobalColorAdjustments: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> GlobalColorAdjustments {
+        return
+            try GlobalColorAdjustments(
+                colorEnabled: FfiConverterBool.read(from: &buf),
+                brightness: FfiConverterDouble.read(from: &buf),
+                contrast: FfiConverterDouble.read(from: &buf),
+                saturation: FfiConverterDouble.read(from: &buf),
+                hueShift: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: GlobalColorAdjustments, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.colorEnabled, into: &buf)
+        FfiConverterDouble.write(value.brightness, into: &buf)
+        FfiConverterDouble.write(value.contrast, into: &buf)
+        FfiConverterDouble.write(value.saturation, into: &buf)
+        FfiConverterDouble.write(value.hueShift, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGlobalColorAdjustments_lift(_ buf: RustBuffer) throws -> GlobalColorAdjustments {
+    return try FfiConverterTypeGlobalColorAdjustments.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeGlobalColorAdjustments_lower(_ value: GlobalColorAdjustments) -> RustBuffer {
+    return FfiConverterTypeGlobalColorAdjustments.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -12960,6 +13081,30 @@ fileprivate struct FfiConverterOptionTypeBridgeWebWallpaper: FfiConverterRustBuf
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeGlobalColorAdjustments: FfiConverterRustBuffer {
+    typealias SwiftType = GlobalColorAdjustments?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeGlobalColorAdjustments.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeGlobalColorAdjustments.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeBridgeDirectoryMode: FfiConverterRustBuffer {
     typealias SwiftType = BridgeDirectoryMode?
 
@@ -13917,6 +14062,9 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_wallpaper_bridge_checksum_method_wallpaperbridge_set_frame_rate_cap() != 42906) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_wallpaper_bridge_checksum_method_wallpaperbridge_set_global_color_adjustments() != 45467) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_wallpaper_bridge_checksum_method_wallpaperbridge_set_label_languages() != 3001) {

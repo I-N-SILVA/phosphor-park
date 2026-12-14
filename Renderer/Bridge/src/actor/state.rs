@@ -358,8 +358,8 @@ impl BridgeActorState {
             .and_then(|model| model.engine_option_defaults.as_deref());
         let draft = self.wallpaper_draft(wallpaper_id)?.with_engine_edits(&edits, authored);
         Ok((
-            draft.current().effective_engine_options(authored).into_owned(),
-            draft.committed().effective_engine_options(authored).into_owned(),
+            self.app_config.render_options(draft.current(), authored).into_owned(),
+            self.app_config.render_options(draft.committed(), authored).into_owned(),
         ))
     }
 

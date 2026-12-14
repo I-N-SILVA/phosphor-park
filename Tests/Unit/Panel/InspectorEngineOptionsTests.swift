@@ -73,6 +73,17 @@ final class InspectorEngineOptionsTests: XCTestCase {
     XCTAssertFalse(InspectorPolicy.engineOptionsOpenByDefault(make(engineOptions: BridgeSnapshotFixtures.engineOptions())))
   }
 
+  func testGlobalColorsOnlyTakeOverTheSwitchAndFourColorSliders() throws {
+    let options = make(
+      engineOptions: BridgeSnapshotFixtures.engineOptions(
+        values: [.colorEnabled: .bool(value: true), .imageFilter: .string(value: "k23_b")]))
+    let rows = try XCTUnwrap(options.engineOptions)
+    XCTAssertEqual(rows.filter(\.isColorAdjustment).map(\.option),
+                   [.colorEnabled, .brightness, .contrast, .saturation, .hueShift])
+    XCTAssertEqual(rows.filter { !$0.isColorAdjustment }.map(\.option),
+                   [.imageFilter, .filterStrength, .flipHorizontal, .playbackRate])
+  }
+
   func testAValueOnItsWayIsShownAndCountsAsUnsent() throws {
     let options = make(engineOptions: BridgeSnapshotFixtures.engineOptions()) {
       $0.pendingEngineValues = [.flipHorizontal: .bool(value: true)]

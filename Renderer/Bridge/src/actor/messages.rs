@@ -333,6 +333,10 @@ pub struct SetSceneQuality {
     pub quality: crate::config::SceneQualityCfg,
 }
 
+pub struct SetGlobalColorAdjustments {
+    pub colors: Option<crate::config::GlobalColorAdjustments>,
+}
+
 /// Saves one process-wide renderer switch, then pushes it to the renderer.
 pub struct SetRendererSwitch {
     pub switch: wallpaper_core::RendererSwitch,

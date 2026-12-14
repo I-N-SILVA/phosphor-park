@@ -130,8 +130,7 @@ pub struct BridgeLockScreenScene {
     /// Flat renderer overrides, or decorated `{id: {value, type, ...}}` web options.
     pub properties_json: Option<String>,
     pub paused: bool,
-    /// Wallpaper Engine's per-wallpaper options as saved, for scenes and plain videos; `None`
-    /// for web pages, which have none.
+    /// Committed options with global colors applied. Web pages only receive global colors.
     pub engine_options: Option<BridgeEngineOptionValues>,
     /// The scene quality the scene loads with; `None` for videos and web pages.
     pub scene_quality: Option<BridgeSceneQuality>,
@@ -217,6 +216,8 @@ pub struct BridgeWebWallpaper {
     /// `supportsaudioprocessing` also get the built-in `"audioprocessing"` bool,
     /// which follows the wallpaper's audio-response setting.
     pub properties_json: String,
+    #[uniffi(default = None)]
+    pub engine_options: Option<BridgeEngineOptionValues>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -378,8 +379,7 @@ pub struct BridgeWallpaperPreview {
     pub scaling_mode: BridgeScalingMode,
     pub scaling_factor: f64,
     pub volume: f32,
-    /// Wallpaper Engine's per-wallpaper options with the draft and the pending
-    /// values in them; `None` for a web page.
+    /// Draft and pending options with global colors applied. Web pages only receive global colors.
     pub engine_options: Option<BridgeEngineOptionValues>,
     /// The absolute path of the chosen image filter's `.tex` file, present
     /// only when one is chosen and the file exists.
@@ -1048,6 +1048,8 @@ pub struct BridgeSettingsSnapshot {
     /// Optional target application bundle identifier for per-app system audio
     /// capture (`None` = all system audio excluding this app).
     pub audio_response_target_app: Option<String>,
+    #[uniffi(default = None)]
+    pub global_color_adjustments: Option<crate::config::GlobalColorAdjustments>,
 }
 
 /// Everything the panel shows, in one answer.
@@ -1250,7 +1252,7 @@ pub struct BridgeNativeVideoWallpaper {
     pub muted: bool,
     pub scaling_mode: BridgeScalingMode,
     pub scaling_factor: f64,
-    /// Wallpaper Engine's per-wallpaper options as saved for this wallpaper.
+    /// Committed options with global colors applied.
     pub engine_options: BridgeEngineOptionValues,
     /// Absolute path of the chosen image filter's `.tex`, present only when the file exists.
     pub lut_path: Option<String>,

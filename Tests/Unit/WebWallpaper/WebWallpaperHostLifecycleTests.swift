@@ -544,6 +544,38 @@ final class WebWallpaperHostLifecycleTests: XCTestCase {
     XCTAssertTrue(refreshed !== earlier, "and they are answered from the frame taken after the edit")
   }
 
+  func testColorChangesApplyToTheLiveAndHeldPageWithoutReloadingOrResuming() async throws {
+    let fixture = try Fixture(attachedSurfaces: true, pageTiming: .init(firstFrameGrace: .zero))
+    defer { fixture.close() }
+    var wallpaper = fixture.descriptor
+    wallpaper.engineOptions = BridgeSnapshotFixtures.engineOptionValues(colorEnabled: true, brightness: 25)
+    await fixture.host.apply([wallpaper])
+    let page = try XCTUnwrap(fixture.model.surfaces.first?.page)
+    let container = try XCTUnwrap(page.webView.superview)
+    try await wait { page.isLoaded }
+    let generation = page.documentGeneration
+    XCTAssertFalse(page.webView.layer?.filters?.isEmpty ?? true)
+    wallpaper.engineOptions?.brightness = 75
+    await fixture.host.apply([wallpaper])
+    XCTAssertEqual(page.colors, wallpaper.webColors)
+    wallpaper.paused = true
+    await fixture.host.apply([wallpaper])
+    try await wait { page.suspensionPoster != nil }
+    let poster = try XCTUnwrap(page.suspensionPoster)
+    let held = try XCTUnwrap(container.subviews.compactMap { $0 as? NSImageView }.first)
+    XCTAssertFalse(held.layer?.filters?.isEmpty ?? true)
+    let changes = fixture.model.surfaceChanges
+    wallpaper.engineOptions = nil
+    await fixture.host.apply([wallpaper])
+    XCTAssertNil(held.layer?.filters)
+    XCTAssertNil(page.webView.layer?.filters)
+    XCTAssertTrue(page.hostSuspended)
+    XCTAssertTrue(page.suspensionPoster === poster)
+    XCTAssertGreaterThan(fixture.model.surfaceChanges, changes)
+    XCTAssertEqual(fixture.model.surfaces.count, 1)
+    XCTAssertEqual(page.documentGeneration, generation)
+  }
+
   /// The grace expires without any host call, so only the page's own report can
   /// tell the host that the pointer monitor is no longer needed.
   func testTheFirstFrameGraceExpiringReleasesThePointerMonitor() async throws {

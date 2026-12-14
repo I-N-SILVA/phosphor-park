@@ -100,6 +100,24 @@ final class LockScreenStagingTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: imported), Data("cover-bytes".utf8))
   }
 
+  @MainActor
+  func testAWebPagePublishesOnlyColorControlsAndCanTakeTheirRemovalInPlace() async throws {
+    var web = try webRecord().record
+    var options = BridgeSnapshotFixtures.engineOptionValues(
+      colorEnabled: true, brightness: 75, imageFilter: "amber", flipHorizontal: true, playbackRate: 150)
+    options.contrast = 45
+    options.saturation = 25
+    options.hueShift = 80
+    web.engineOptions = options
+    let page = try await publishedScene(web)
+    XCTAssertEqual(page.engineOptions, WallpaperEngineOptions(
+      colorEnabled: true, brightness: 75, contrast: 45, saturation: 25, hueShift: 80))
+    var original = page
+    original.engineOptions = nil
+    XCTAssertTrue(original.sharesRenderer(with: page))
+    XCTAssertTrue(page.sharesRenderer(with: original))
+  }
+
   /// Publishing the same selection again copies nothing: every revision it stages exists under its
   /// name already and is used as it is, and no pending tree is left behind.
   @MainActor

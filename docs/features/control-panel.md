@@ -309,6 +309,7 @@ canvas, the widgets' layers and an inspector with tabs, which do not scroll as o
   and the off-by-default switch that lets the displays follow a wallpaper's pending property
   edits as they are made;
   see [edits on the desktop](wallpaper-properties.md#showing-edits-on-the-desktop)),
+  [Color adjustments for all wallpapers](wallpaper-properties.md#color-adjustments-for-all-wallpapers),
   then the Lock screen and Screen saver groups.
 - **Desktop Widgets** adds clocks, dates and the other widgets drawn on the desktop over any
   wallpaper, and arranges and styles them: a list of the widgets, a picture of the display to

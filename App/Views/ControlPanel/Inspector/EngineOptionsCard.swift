@@ -11,6 +11,7 @@ struct EngineOptionsCard: View {
 
   var body: some View {
     if let rows = options.engineOptions {
+      let globalColors = controller.globalColors.colorEnabled
       InspectorSection(
         "Wallpaper Engine options", isOpen: InspectorPolicy.engineOptionsOpenByDefault(options)
       ) {
@@ -29,8 +30,20 @@ struct EngineOptionsCard: View {
             .help(L("Stages the default for every Wallpaper Engine option. Revert undoes it."))
           }
         }
+        if globalColors {
+          InspectorCardRow {
+            VStack(alignment: .leading, spacing: 4) {
+              InspectorNote("Color adjustments are set for all wallpapers.")
+              Button(SettingsSection.desktop.openTitle) {
+                controller.launch("openSettings") { try await controller.openSettings(.desktop) }
+              }
+              .buttonStyle(.panelCardLink)
+            }
+          }
+        }
         ForEach(rows) { entry in
           PropertyRowView(options: options, row: entry.row, scope: .engineOption(entry.option))
+            .disabled(globalColors && entry.isColorAdjustment)
         }
       }
     }

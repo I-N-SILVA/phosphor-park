@@ -44,6 +44,17 @@ final class LockScreenFrameBackingTests: XCTestCase {
     XCTAssertNil(root.animationKeys(), "Installing readiness pixels must not crossfade from an empty frame")
   }
 
+  func testWebSnapshotColorsLeaveTheHeldPixelsAvailableForReset() throws {
+    let source = try frame(200)
+    let colors = WebWallpaperColors(.init(colorEnabled: true, brightness: 25))
+    let adjusted = colors.rendered(source)
+    XCTAssertFalse(adjusted === source)
+    adjusted.lock(options: .readOnly, seed: nil)
+    defer { adjusted.unlock(options: .readOnly, seed: nil) }
+    XCTAssertEqual(Int(adjusted.baseAddress.load(as: UInt8.self)), 50, accuracy: 1)
+    XCTAssertTrue(WebWallpaperColors.identity.rendered(source) === source)
+  }
+
   func testReplacingTheBackingReleasesOldPixelsAndKeepsTheNewFrameAlive() throws {
     let root = CALayer()
     weak var previous: IOSurface?

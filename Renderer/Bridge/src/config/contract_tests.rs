@@ -237,6 +237,9 @@ fn all_app_fields_and_selector_variants_round_trip_without_normalizing_preferenc
                     audio_response_noise_floor_db: if optional { -60.0 } else { -36.0 },
                     audio_response_smoothing: if optional { 0.45 } else { 0.0 },
                     audio_response_target_app: optional.then(|| "com.spotify.client".to_owned()),
+                    global_color_adjustments: optional.then(|| GlobalColorAdjustments {
+                        color_enabled: true, brightness: 12.0, contrast: 80.0, saturation: 50.0, hue_shift: 34.0,
+                    }),
                     primary_display: None,
                     general: GeneralCfg {
                         last_selected_wallpaper: optional.then(|| "item-52".to_owned()),

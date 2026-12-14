@@ -107,7 +107,7 @@ use crate::{
             SetQualityThrottle, SetRenderScale,
             SetVerboseLogging,
             SetRendererCountersEnabled, SetRendererSwitch, SetScalingFactor, SetScalingMode,
-            SetSceneQuality, SetSceneResolution,
+            SetGlobalColorAdjustments, SetSceneQuality, SetSceneResolution,
             SetTargetFps, SetVolume,
             SetLockScreenAudioDemand, SetWallpaperRenderScale, SetWallpaperSceneQuality,
             SetWebAudioSubscribed, Shutdown,
@@ -2203,6 +2203,19 @@ impl WallpaperBridge {
     ) -> Result<BridgeSnapshotBundle, BridgeError> {
         self.set_renderer_switch(RendererSwitch::DisplayFraming, enabled)
             .await
+    }
+
+    pub async fn set_global_color_adjustments(
+        &self,
+        colors: Option<crate::config::GlobalColorAdjustments>,
+    ) -> Result<BridgeSnapshotBundle, BridgeError> {
+        if let Some(colors) = colors
+            && [colors.brightness, colors.contrast, colors.saturation, colors.hue_shift]
+                .iter().any(|value| !(0.0..=100.0).contains(value))
+        {
+            return Err(BridgeError::invalid_input("color adjustments must be between 0 and 100"));
+        }
+        self.actor.ask(SetGlobalColorAdjustments { colors }).await
     }
 
     /// Saves the scene quality (MSAA, shadows, volumetrics, reflections,

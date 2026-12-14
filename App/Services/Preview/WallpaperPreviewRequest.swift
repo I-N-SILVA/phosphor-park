@@ -22,7 +22,7 @@ struct WallpaperPreviewRequest: Equatable, Sendable {
     let scalingMode: Int32
     var scalingFactor: Double
     let volume: Float
-    /// Wallpaper Engine's per-wallpaper options with the draft in them; nil for a web page.
+    /// Effective options including the draft; a web page has only the global colour adjustments.
     let engineOptions: WallpaperEngineOptions?
     /// The saved scene quality, for a scene preview.
     let sceneQuality: SceneQualitySettings

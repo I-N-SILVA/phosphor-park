@@ -433,6 +433,21 @@ pass or the filter is switched on or off, or another filter is chosen
 video's options are saved now and wait for **Apply changes**. Presets hold only the
 authored properties.
 
+### Color adjustments for all wallpapers
+
+In **Settings → Desktop & Lock Screen → Color adjustments**, turn on **Use the same
+color adjustments for all wallpapers** to set brightness, contrast, saturation and
+hue shift once. Each slider runs from 0 to 100; **Reset** returns all four to 50.
+Changes take effect when you release a slider, without pressing **Apply changes**.
+They also apply to wallpapers you choose later, previews, the lock screen and the
+screen saver.
+
+While this is on, the inspector still shows each scene or video's own color settings
+but disables those controls. Image filters, filter strength, flip, parallax and
+playback rate remain independent. Turning the switch off restores each wallpaper's
+saved colors or author defaults. The shared values are kept separately in
+`config.toml` for next time; **Reset All Settings** clears them.
+
 ### Showing edits on the desktop
 
 **Settings → Desktop & Lock Screen → Desktop → Show property edits on the desktop as I

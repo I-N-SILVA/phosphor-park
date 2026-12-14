@@ -55,6 +55,7 @@ final class BridgeStore {
     /// apply or a preset. It runs once the change is stored and names the wallpaper, so whatever
     /// shows a copy of the draft (the preview window) can follow it.
     @ObservationIgnored var onPropertyDraftChanged: (@MainActor (_ wallpaperID: String) -> Void)?
+    @ObservationIgnored var onGlobalColorsChanged: (@MainActor () -> Void)?
     /// A slider or colour of the wallpaper is being dragged to a value nobody saved yet. Runs for
     /// every step the panel sends, so whatever shows the pending properties can follow the drag
     /// without waiting for it to stop; the drag ends in an edit, which runs the callback above.
@@ -1418,6 +1419,17 @@ final class BridgeStore {
     func setSceneDisplayFramingEnabledAsync(_ enabled: Bool) async throws {
         let bundle = try await bridge.setSceneDisplayFramingEnabled(enabled: enabled)
         apply(bundle)
+    }
+
+    func setGlobalColorAdjustmentsAsync(_ colors: GlobalColorAdjustments?) async throws {
+        guard colors != settingsSnapshot.globalColorAdjustments else { return }
+        let wasEnabled = settingsSnapshot.globalColorAdjustments?.colorEnabled == true
+        let bundle = try await bridge.setGlobalColorAdjustments(colors: colors)
+        apply(bundle)
+        if wasEnabled || settingsSnapshot.globalColorAdjustments?.colorEnabled == true {
+            for wallpaperId in propertyEditsOnDesktop { showPendingPropertyEditsOnDesktop(wallpaperId) }
+            onGlobalColorsChanged?()
+        }
     }
 
     /// How many pixels a 2D scene is rasterized with, `"display"` or `"canvas"`. A preference every

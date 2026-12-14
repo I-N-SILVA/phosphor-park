@@ -138,6 +138,21 @@ final class ScreenSaverWebSurfaceTests: XCTestCase {
     XCTAssertEqual((after["general"] as? [String: Any])?["fps"] as? Int, 30)
   }
 
+  func testColorChangesFilterTheExportedPageAndBackingTogetherAndStopClearsThem() throws {
+    let surface = try make()
+    let root = try XCTUnwrap(roots.last)
+    let live = try XCTUnwrap(root.sublayers?.first)
+    let colors = WebWallpaperColors(.init(colorEnabled: true, saturation: 0))
+    surface.colors = colors
+    XCTAssertFalse(root.filters?.isEmpty ?? true)
+    XCTAssertTrue(live.superlayer === root)
+    surface.colors = .identity
+    XCTAssertNil(root.filters)
+    surface.colors = colors
+    surface.stop()
+    XCTAssertNil(root.filters)
+  }
+
   /// The lock screen and the screen saver show what is under the root the surface was attached to,
   /// not the snapshots readiness takes. AppKit pulls a view's own layer back into its window, so the
   /// live page has to stay under that root once it has drawn, or only the first snapshot is shown.

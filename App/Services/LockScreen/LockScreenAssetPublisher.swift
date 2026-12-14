@@ -111,6 +111,11 @@ struct LockScreenAssetPublisher {
     let (project, imported) = try isolateImports(of: page, properties: properties)
     var scene = Self.scene(input, project: project, assets: project, properties: imported)
     scene.webEntryFile = entry
+    if let options = input.engineOptions, options.colorEnabled {
+      scene.engineOptions = WallpaperEngineOptions(
+        colorEnabled: true, brightness: options.brightness, contrast: options.contrast,
+        saturation: options.saturation, hueShift: options.hueShift)
+    }
     scene.mediaIntegrationEnabled = input.mediaIntegrationEnabled
     scene.audioResponseEnabled = input.audioResponseEnabled
     scene.renderScale = LockScreenScene.clampedRenderScale(input.renderScale)

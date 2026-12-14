@@ -8,6 +8,7 @@ import ImageIO
 protocol StillImageSpanSurface: AnyObject {
     var windowNumber: Int { get }
     var posterLayer: CALayer? { get }
+    var imageLayer: CALayer { get }
     var isReadyForDisplay: Bool { get }
     func setScreenFrame(_ frame: NSRect)
     func apply(image: CGImage, slice: DisplaySpanGeometry.DisplaySlice)
@@ -26,7 +27,7 @@ extension StillImageSpanSurface {
 @objc(MWEStillImageSpanDesktopWindow)
 final class StillImageSpanWindow: NSWindow, StillImageSpanSurface {
     let displayID: UInt32
-    private let imageLayer = CALayer()
+    let imageLayer = CALayer()
     private var currentImage: CGImage?
     private var currentSlice: DisplaySpanGeometry.DisplaySlice?
     private var stopped = false
@@ -55,7 +56,6 @@ final class StillImageSpanWindow: NSWindow, StillImageSpanSurface {
 
     var posterLayer: CALayer? { contentView?.layer }
     var isReadyForDisplay: Bool { !stopped && currentImage != nil && currentSlice != nil }
-    var imageLayerForTest: CALayer { imageLayer }
 
     func setScreenFrame(_ frame: NSRect) {
         if self.frame != frame { setFrame(frame, display: false) }
@@ -497,6 +497,9 @@ final class DisplaySpanStillImageHost {
                     surfaces[member.displayId] = surface
                     isNew = true
                 }
+                if descriptors[member.displayId]?.engineOptions != member.engineOptions {
+                    member.webColors.apply(to: surface.imageLayer)
+                }
                 descriptors[member.displayId] = member
                 surface.apply(image: image, slice: slice)
                 if isNew {
@@ -648,9 +651,10 @@ final class DisplaySpanStillImageHost {
 
     private func answerPosterRequest(_ notification: Notification) {
         guard !stopped, let layer = notification.object as? CALayer,
-              let surface = surfaces.values.first(where: { $0.posterLayer === layer }),
+              let (displayID, surface) = surfaces.first(where: { $0.value.posterLayer === layer }),
+              let wallpaper = descriptors[displayID],
               let image = surface.posterImage(),
-              let frame = DesktopPosterFrame.rgba(image)
+              let frame = DesktopPosterFrame.rgba(wallpaper.webColors.rendered(image))
         else { return }
         frame.publish(for: layer, to: frameCenter, context: DesktopPosterNotification.context(in: notification.userInfo))
     }

@@ -704,7 +704,7 @@ impl ActivationInputs<'_> {
     ) -> Cow<'a, EngineOptionsCfg> {
         let authored = self.project_models.get(wallpaper_id)
             .and_then(|model| model.engine_option_defaults.as_deref());
-        wallpaper.effective_engine_options(authored)
+        self.app_config.render_options(wallpaper, authored)
     }
 
     fn web_model(&self, wallpaper_id: &str) -> Option<&ProjectModel> {

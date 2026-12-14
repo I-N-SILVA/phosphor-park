@@ -120,6 +120,9 @@ extension PanelController {
   private func resetEngineSettings(_ attempt: (() async throws -> Void) async -> Void) async {
     typealias D = EngineSettingDefaults
     let current = { self.store.settingsSnapshot }
+    if current().globalColorAdjustments != nil {
+      await attempt { try await store.setGlobalColorAdjustmentsAsync(nil) }
+    }
     if current().batteryMode != D.batteryMode {
       await attempt { try await store.setBatteryModeAsync(D.batteryMode) }
     }

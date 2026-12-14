@@ -57,7 +57,7 @@ use crate::{
             SetPresentationSuspended, SetPresentationUnloaded, SetPropertyPath,
             SetRenderScale,
             SetRendererCountersEnabled, SetRendererSwitch, SetScalingFactor, SetScalingMode,
-            SetSceneQuality, SetSceneResolution,
+            SetGlobalColorAdjustments, SetSceneQuality, SetSceneResolution,
             SetTargetFps, SetVerboseLogging, SetVolume, SetLockScreenAudioDemand,
             SetWallpaperRenderScale, SetWallpaperSceneQuality,
             SetWebAudioSubscribed,
@@ -1412,6 +1412,13 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
         self.web_wallpapers_from(self.activation_inputs(&displays, self.playback_paused()))
     }
 
+    fn web_engine_options(&self) -> Option<crate::api::BridgeEngineOptionValues> {
+        let colors = self.state.app_config.active_colors()?;
+        let mut options = crate::config::EngineOptionsCfg::default();
+        colors.apply(&mut options);
+        Some((&options).into())
+    }
+
     fn web_wallpapers_from(&self, inputs: ActivationInputs<'_>) -> Result<Vec<BridgeWebWallpaper>, BridgeError> {
         inputs.build_web()?
             .into_iter()
@@ -1457,6 +1464,7 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
                     audio_response_enabled: desc.audio_response_enabled,
                     media_integration_enabled,
                     properties_json,
+                    engine_options: self.web_engine_options(),
                 })
             })
             .collect()
@@ -1500,7 +1508,7 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
             .with_edits(model, &edits)
             .with_engine_edits(&engine_edits, authored);
         let config = draft.current();
-        let engine_options = config.effective_engine_options(authored);
+        let engine_options = self.state.app_config.render_options(config, authored);
         let render = config.monitors.iter().find(|render| render.selector.id() == display_id);
         let overrides = model.override_values(&config.property_overrides);
         let properties = model.properties.iter()
@@ -1530,8 +1538,11 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
             scaling_mode: render.map(|render| render.parse_scaling_mode().into()).unwrap_or(BridgeScalingMode::Fill),
             scaling_factor: render.map_or(1.0, |render| render.scaling_factor),
             volume: config.audio.volume,
-            engine_options: (entry.kind != BridgeWallpaperKind::Webpage)
-                .then(|| engine_options.as_ref().into()),
+            engine_options: if entry.kind == BridgeWallpaperKind::Webpage {
+                self.web_engine_options()
+            } else {
+                Some(engine_options.as_ref().into())
+            },
             lut_path: crate::engine::lut_catalog::lut_file(&self.paths.assets_root(), &engine_options.image_filter)
                 .filter(|file| file.is_file())
                 .map(path)
@@ -1766,7 +1777,7 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
                 framing: SceneFraming::default().into(),
                 properties_json: Some(properties_json),
                 paused: desc.paused,
-                engine_options: None,
+                engine_options: self.web_engine_options(),
                 scene_quality: None,
                 border_color: None,
                 media_integration_enabled,
@@ -2901,6 +2912,38 @@ impl<E: EngineFacade + Clone> Message<SetSceneResolution> for BridgeActor<E> {
             .set_scene_resolution(scene_resolution(msg.resolution))
             .map_err(engine_error)?;
         self.apply_effective_render_scale().await?;
+        self.invalidate_operations();
+        Ok(self.all_snapshots())
+    }
+}
+
+impl<E: EngineFacade + Clone> Message<SetGlobalColorAdjustments> for BridgeActor<E> {
+    type Reply = messages::AllSnapshotsReply;
+
+    async fn handle(
+        &mut self,
+        msg: SetGlobalColorAdjustments,
+        _ctx: &mut Context<Self, Self::Reply>,
+    ) -> Self::Reply {
+        if self.state.app_config.global_color_adjustments == msg.colors {
+            return Ok(self.all_snapshots());
+        }
+        let mut candidate = self.state.app_config.clone();
+        candidate.global_color_adjustments = msg.colors;
+        self.save_app_config(&candidate)?;
+        if candidate.active_colors() != self.state.app_config.active_colors()
+            && !self.state.presentation_unloaded
+            && self.engine.display_snapshot().iter().any(|display| display.handle.is_some())
+        {
+            if let Err(error) = self
+                .reconcile_snapshot_operation(candidate.clone(), self.state.wallpaper_configs.clone(), false)
+                .await
+            {
+                self.save_app_config(&self.state.app_config)?;
+                return Err(error);
+            }
+        }
+        self.state.app_config = candidate;
         self.invalidate_operations();
         Ok(self.all_snapshots())
     }

@@ -269,6 +269,44 @@ final class SettingsEditingModelTests: PanelTestCase {
     }
   }
 
+  func testGlobalColorAdjustmentsAreSearchableAndRestoreTheProfileWhenReenabled() async throws {
+    try pinPanelLanguageToEnglish()
+    try await withRecordingPanel { panel, bridge in
+      panel.store.snapshotRevision = 1
+      let controller = panel.controller
+      let settings = controller.settings
+      var refreshes = 0
+      panel.store.onGlobalColorsChanged = { refreshes += 1 }
+      settings.query = "Brightness"
+      let desktop = SettingsRegistry.items(in: .desktop)
+      let toggle = try XCTUnwrap(desktop.first { $0.id == "desktop.global-color-adjustments" })
+      let brightness = try XCTUnwrap(desktop.first { $0.id == "desktop.brightness" })
+      XCTAssertTrue(settings.search.shows(toggle))
+      XCTAssertFalse(settings.search.shows(brightness))
+      XCTAssertEqual(controller.globalColors, .neutral)
+      await settings.set(.globalColorAdjustments, to: true)?.value
+      XCTAssertTrue(settings.search.shows(brightness))
+      try await controller.changeGlobalColors { $0.brightness = 27 }
+      try await controller.changeGlobalColors { $0.saturation = 85 }
+      let profile = GlobalColorAdjustments(
+        colorEnabled: true, brightness: 27, contrast: 50, saturation: 85, hueShift: 50)
+      XCTAssertEqual(controller.globalColors, profile)
+      await settings.set(.globalColorAdjustments, to: false)?.value
+      XCTAssertFalse(settings.search.shows(brightness))
+      XCTAssertFalse(controller.globalColors.colorEnabled)
+      XCTAssertEqual(controller.globalColors.brightness, 27)
+      await settings.set(.globalColorAdjustments, to: true)?.value
+      XCTAssertEqual(controller.globalColors, profile)
+      XCTAssertEqual(bridge.globalColorCalls.count, 5)
+      XCTAssertEqual(refreshes, 5)
+      panel.dialogs.confirmAnswer = true
+      try await controller.resetAllSettings()
+      XCTAssertNil(panel.store.settingsSnapshot.globalColorAdjustments)
+      XCTAssertEqual(controller.globalColors, .neutral)
+      XCTAssertEqual(refreshes, 6)
+    }
+  }
+
   func testTheDesktopPictureRefreshWaitsForThePictureToBeWritten() async throws {
     try await withRecordingPanel { panel, _ in
       panel.store.snapshotRevision = 1

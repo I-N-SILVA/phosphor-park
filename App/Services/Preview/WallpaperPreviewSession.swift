@@ -141,14 +141,21 @@ final class WallpaperPreviewSession {
     /// already and never stop for the quiet period an edit waits out, so the preview follows the
     /// newest one as soon as it has taken the one before.
     func propertiesDidChange(wallpaperID: String, whileDragging: Bool = false) {
-        guard let selection, selection.wallpaperID == wallpaperID else { return }
+        guard selection?.wallpaperID == wallpaperID, request?.kind != .video else { return }
+        invalidateProperties(delay: whileDragging ? .zero : nil)
+    }
+
+    func globalColorsDidChange() {
+        invalidateProperties(delay: .zero)
+    }
+
+    private func invalidateProperties(delay: Duration?) {
         switch phase {
         case .closed, .failed: return
         case .loading, .playing, .paused: break
         }
-        if request?.kind == .video { return }
         propertiesStale = true
-        refreshPropertiesIfNeeded(delay: whileDragging ? .zero : nil)
+        refreshPropertiesIfNeeded(delay: delay)
     }
 
     func togglePause() {
@@ -241,7 +248,8 @@ final class WallpaperPreviewSession {
                 try surface.applyProperties(merged.json)
                 shownProperties = merged.json
             }
-            if let options = latest.engineOptions, options != (shownEngineOptions ?? started.engineOptions) {
+            let options = latest.engineOptions ?? .identity
+            if options != (shownEngineOptions ?? started.engineOptions ?? .identity) {
                 try surface.applyEngineOptions(options)
                 shownEngineOptions = options
             }

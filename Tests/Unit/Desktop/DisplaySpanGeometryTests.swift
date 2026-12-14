@@ -12,6 +12,7 @@ private final class FakeStillSpanSurface: StillImageSpanSurface {
     let displayID: UInt32
     let windowNumber: Int
     var posterLayer: CALayer? = CALayer()
+    let imageLayer = CALayer()
     private(set) var screenFrame: NSRect
     private(set) var appliedImage: CGImage?
     private(set) var appliedSlice: DisplaySpanGeometry.DisplaySlice?
@@ -484,6 +485,18 @@ final class DisplaySpanGeometryTests: XCTestCase {
         XCTAssertTrue(s1.appliedImage === sharedCGImage)
         XCTAssertTrue(s2.appliedImage === sharedCGImage)
         XCTAssertEqual(s1.appliedSlice?.contentsRect.maxX ?? -1, s2.appliedSlice?.contentsRect.minX ?? -2, accuracy: 1e-9)
+
+        var adjusted = stillSpan
+        for index in adjusted.indices {
+            adjusted[index].engineOptions = BridgeSnapshotFixtures.engineOptionValues(colorEnabled: true, brightness: 25)
+        }
+        await host.apply(adjusted)
+        XCTAssertFalse(s1.imageLayer.filters?.isEmpty ?? true)
+        XCTAssertFalse(s2.imageLayer.filters?.isEmpty ?? true)
+        await host.apply(stillSpan)
+        XCTAssertNil(s1.imageLayer.filters)
+        XCTAssertNil(s2.imageLayer.filters)
+        XCTAssertEqual(decodeCalls, 1, "colour changes reuse the shared image")
 
         // Turning Span off closes both still-image span windows and restores them to WebWallpaperHost.
         spanStore.setEnabled(false)

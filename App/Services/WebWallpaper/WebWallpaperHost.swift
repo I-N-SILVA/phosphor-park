@@ -19,6 +19,10 @@ protocol WebWallpaperAssetSource: AnyObject {
 
 extension UserAssetStore: WebWallpaperAssetSource {}
 
+extension BridgeWebWallpaper {
+    var webColors: WebWallpaperColors { WebWallpaperColors(engineOptions.map(WallpaperEngineOptions.init)) }
+}
+
 /// Keeps one desktop web view per display in step with the bridge's committed
 /// web wallpapers. The renderer owns assignment, persistence and playback
 /// state; this host only mirrors `webWallpapers()` into windows, pushes
@@ -450,6 +454,7 @@ final class WebWallpaperHost {
         page.applyDisplayRefreshRate(refreshRate(display))
         page.applyGeneralProperties(fps: wallpaper.fps, language: language())
         page.applyRenderScale(wallpaper.renderScale)
+        page.applyColors(wallpaper.webColors)
         page.setAudioResponseEnabled(false)
         page.setMediaIntegrationEnabled(false)
         page.applyAudioOutput(volume: wallpaper.volume, muted: true)
@@ -585,8 +590,10 @@ final class WebWallpaperHost {
                     changed = true
                 }
                 window.page.applyDisplayRefreshRate(displayRefreshRate)
+                let previousColors = window.page.colors
                 await push(wallpaper, into: window.page, previous: descriptors[displayID])
                 guard !stopped, generation == applyGeneration else { return }
+                if window.page.colors != previousColors { changed = true }
             } else if let page = kept[displayID]?[wallpaper.wallpaperId], page.window.page.canonicalEntryURL == canonicalEntry,
                       page.projectRevision == projectRevision,
                       page.window.page.rendersAtDisplayRefresh == rendersAtDisplayRefresh {
@@ -801,6 +808,7 @@ final class WebWallpaperHost {
         let staged = await stageAssets(for: wallpaper)
         guard !stopped, windows[wallpaper.displayId]?.page === page,
               descriptors[wallpaper.displayId] == wallpaper else { return }
+        page.applyColors(wallpaper.webColors)
         page.setAudioResponseEnabled(wallpaper.audioResponseEnabled)
         page.setMediaIntegrationEnabled(wallpaper.mediaIntegrationEnabled)
         if previous?.propertiesJson != wallpaper.propertiesJson || staged.restaged
@@ -1418,16 +1426,16 @@ final class WebWallpaperHost {
               let window = windows.values.first(where: { $0.posterLayer === layer })
                 ?? kept.values.lazy.flatMap({ $0.values }).first(where: { $0.window.posterLayer === layer })?.window
         else { return }
-        let webView = window.page.webView
+        let page = window.page
         let center = frameCenter
         let context = DesktopPosterNotification.context(in: notification.userInfo)
         // A suspended page has left the window tree and WebKit does not promise
         // a snapshot of a detached view, so its own detach poster is the frame.
         // Published a turn later, like a live snapshot, because the requester
         // is still inside its own refresh when it asks.
-        if let poster = window.page.suspensionPoster {
+        if let poster = page.suspensionPoster {
             Task { @MainActor in
-                guard let frame = Self.rgbaPixels(of: poster) else { return }
+                guard let frame = Self.rgbaPixels(of: poster, colors: page.colors) else { return }
                 DesktopPosterFrame(pixels: frame.pixels, width: frame.width, height: frame.height, bgra: false)
                     .publish(for: layer, to: center, context: context)
             }
@@ -1436,14 +1444,14 @@ final class WebWallpaperHost {
         // A page that has not loaded has drawn nothing of its own, and the web view does not
         // draw a background, so a snapshot now is the black window. Taken as the desktop
         // picture it would darken the menu bar for nothing; the page answers once it has loaded.
-        guard window.page.isLoaded else {
+        guard page.isLoaded else {
             let key = ObjectIdentifier(layer)
             if deferredPosterRequests[key]?.contains(context) != true {
                 deferredPosterRequests[key, default: []].append(context)
             }
             return
         }
-        snapshotPoster(of: webView, for: layer, contexts: [context])
+        snapshotPoster(of: page, for: layer, contexts: [context])
     }
 
     /// Answers the poster requests a window was sent before its page loaded. The snapshot is
@@ -1451,7 +1459,7 @@ final class WebWallpaperHost {
     private func answerDeferredPosterRequests(of window: any WebWallpaperSurface) {
         guard let layer = window.posterLayer,
               let contexts = deferredPosterRequests.removeValue(forKey: ObjectIdentifier(layer)) else { return }
-        snapshotPoster(of: window.page.webView, for: layer, contexts: contexts)
+        snapshotPoster(of: window.page, for: layer, contexts: contexts)
     }
 
     private func dropDeferredPosterRequests(of window: any WebWallpaperSurface) {
@@ -1459,24 +1467,24 @@ final class WebWallpaperHost {
         deferredPosterRequests.removeValue(forKey: ObjectIdentifier(layer))
     }
 
-    private func snapshotPoster(of webView: WKWebView, for layer: CALayer, contexts: [String?]) {
+    private func snapshotPoster(of page: WebWallpaperPage, for layer: CALayer, contexts: [String?]) {
         let center = frameCenter
-        webView.takeSnapshot(with: nil) { image, error in
+        page.webView.takeSnapshot(with: nil) { [weak page] image, error in
             MainActor.assumeIsolated {
                 guard let image else {
                     if let error { AppLog.warn("web wallpaper poster snapshot failed: \(error.localizedDescription)") }
                     return
                 }
-                guard let frame = Self.rgbaPixels(of: image) else { return }
+                guard let page, let frame = Self.rgbaPixels(of: image, colors: page.colors) else { return }
                 let poster = DesktopPosterFrame(pixels: frame.pixels, width: frame.width, height: frame.height, bgra: false)
                 for context in contexts { poster.publish(for: layer, to: center, context: context) }
             }
         }
     }
 
-    static func rgbaPixels(of image: NSImage) -> (pixels: Data, width: Int, height: Int)? {
+    static func rgbaPixels(of image: NSImage, colors: WebWallpaperColors = .identity) -> (pixels: Data, width: Int, height: Int)? {
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        guard let frame = DesktopPosterFrame.rgba(cgImage) else { return nil }
+        guard let frame = DesktopPosterFrame.rgba(colors.rendered(cgImage)) else { return nil }
         return (frame.pixels, frame.width, frame.height)
     }
 }

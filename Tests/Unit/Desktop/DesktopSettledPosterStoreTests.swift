@@ -130,6 +130,23 @@ final class DesktopSettledPosterStoreTests: XCTestCase {
             physicalDisplay: { ResolvedDisplayTitles.liveDisplayID($0.displayId, title: $0.title).map(String.init) })
     }
 
+    func testOnlyEnabledGlobalColorsChangeThePosterKey() throws {
+        for kind in [BridgeWallpaperKind.projectScene, .webpage, .video] {
+            var current = settings()
+            let original = try XCTUnwrap(resolve(kind: kind, settings: current, hostPhase: .ready))
+            current.globalColorAdjustments = .neutral
+            current.globalColorAdjustments?.brightness = 75
+            XCTAssertEqual(resolve(kind: kind, settings: current, hostPhase: .ready), original)
+            current.globalColorAdjustments?.colorEnabled = true
+            let adjusted = try XCTUnwrap(resolve(kind: kind, settings: current, hostPhase: .ready))
+            XCTAssertNotEqual(adjusted, original)
+            current.globalColorAdjustments?.hueShift = 20
+            XCTAssertNotEqual(resolve(kind: kind, settings: current, hostPhase: .ready), adjusted)
+            current.globalColorAdjustments?.colorEnabled = false
+            XCTAssertEqual(resolve(kind: kind, settings: current, hostPhase: .ready), original)
+        }
+    }
+
     func testTheLookChangesWithEverythingThatChangesThePicture() throws {
         let base = try XCTUnwrap(resolve())
         XCTAssertEqual(resolve(settings: settings(fps: 60)), base, "a frame rate changes no picture")

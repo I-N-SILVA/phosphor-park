@@ -100,6 +100,15 @@
     "Wallpaper Engine options" : {
       "localizations" : {"pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Opções do Wallpaper Engine"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "Wallpaper Engine 옵션"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "Wallpaper Engine のオプション"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "Wallpaper Engine 选项"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "Wallpaper Engine 選項"}}}
     },
+    "Use the same color adjustments for all wallpapers" : {
+      "localizations" : {"en" : {"stringUnit" : {"state" : "translated", "value" : "Use the same color adjustments for all wallpapers"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "所有壁纸使用相同的色彩调整"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "所有桌布使用相同的色彩調整"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "すべての壁紙に同じ色調整を適用"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "모든 배경화면에 같은 색상 조정 적용"}}, "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Usar os mesmos ajustes de cor em todos os papéis de parede"}}}
+    },
+    "Turn this off to use each wallpaper’s own color adjustments again." : {
+      "localizations" : {"en" : {"stringUnit" : {"state" : "translated", "value" : "Turn this off to use each wallpaper’s own color adjustments again."}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "关闭后，每张壁纸都会恢复使用各自的色彩设置。"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "關閉後，每張桌布都會恢復使用各自的色彩設定。"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "オフにすると、壁紙ごとの色調整に戻ります。"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "끄면 각 배경화면의 개별 색상 설정이 다시 적용됩니다."}}, "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Desative para voltar a usar os ajustes de cor de cada papel de parede."}}}
+    },
+    "Color adjustments are set for all wallpapers." : {
+      "localizations" : {"en" : {"stringUnit" : {"state" : "translated", "value" : "Color adjustments are set for all wallpapers."}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "当前的色彩调整适用于所有壁纸。"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "目前的色彩調整套用至所有桌布。"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "すべての壁紙に共通の色調整が適用されています。"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "모든 배경화면에 공통 색상 조정이 적용됩니다."}}, "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Os ajustes de cor são aplicados a todos os papéis de parede."}}}
+    },
     "Color adjustments" : {
       "localizations" : {"pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Ajustes de cor"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "색상 조정"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "色調整"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "色彩调整"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "色彩調整"}}}
     },

@@ -8,6 +8,13 @@ extension InspectorOptions {
     let row: PropertyRow
 
     var id: String { row.id }
+
+    var isColorAdjustment: Bool {
+      switch option {
+      case .colorEnabled, .brightness, .contrast, .saturation, .hueShift: true
+      case .imageFilter, .filterStrength, .flipHorizontal, .mouseParallax, .playbackRate: false
+      }
+    }
   }
 
   /// The words of an image filter's file name, which is the only name a filter has: a leading

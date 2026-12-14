@@ -572,6 +572,7 @@ impl BridgeActorState {
             audio_response_noise_floor_db: audio_tuning.noise_floor_db,
             audio_response_smoothing: audio_tuning.smoothing,
             audio_response_target_app: audio_target_app,
+            global_color_adjustments: candidate.global_color_adjustments,
         }
     }
 }

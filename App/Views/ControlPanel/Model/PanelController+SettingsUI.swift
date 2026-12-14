@@ -12,7 +12,7 @@ enum SettingsSwitchKey: String, CaseIterable, Sendable {
   /// Settings › General: the menu bar icon carries what the app draws now.
   case menuBarEnergy
   case writeDesktopPicture, refreshDesktopPicture, keepWindowsOnWallpaperClick, livePropertyEdits
-  case hideDesktopIcons, hideNotch
+  case hideDesktopIcons, hideNotch, globalColorAdjustments
   case lockScreenEnabled, screenSaverEnabled
   case wallpapersMuted, playOnlyOnActiveDisplay, hideWindowsForScreenTime
   case metalFXUpscaling
@@ -44,6 +44,7 @@ extension PanelController {
     case .hideDesktopIcons: desktopSettings.hidesDesktopIcons
     case .hideNotch: desktopSettings.hidesNotch
     case .livePropertyEdits: desktopSettings.livePropertyEdits
+    case .globalColorAdjustments: globalColors.colorEnabled
     case .lockScreenEnabled: lockScreenState.isRequested
     case .screenSaverEnabled: screenSaverState.isRequested
     case .wallpapersMuted:
@@ -103,6 +104,7 @@ extension PanelController {
     case .hideDesktopIcons: try await setHidesDesktopIcons(on)
     case .hideNotch: try await setHidesNotch(on)
     case .livePropertyEdits: try await setLivePropertyEdits(on)
+    case .globalColorAdjustments: try await changeGlobalColors { $0.colorEnabled = on }
     case .lockScreenEnabled: try await setLockScreenEnabled(on)
     case .screenSaverEnabled: try await setScreenSaverEnabled(on)
     case .wallpapersMuted: try await setWallpapersMuted(on)

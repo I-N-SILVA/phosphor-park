@@ -126,10 +126,10 @@ struct LockScreenScene: Codable, Equatable {
   /// when the scene had saved nothing, for videos and web pages, and from older apps.
   var sceneStoragePath: String? = nil
   var sceneStorageScreenKey: String? = nil
-  /// Wallpaper Engine's per-wallpaper options as saved (scenes and videos), the scene quality
+  /// Effective engine options (only colour adjustments for web pages), the scene quality
   /// (scenes), a video's published image-filter file (exchange-relative) and its scheme-colour
   /// border as sRGB 0...1 (WE `sub_1400FFCB0`). Each is absent from older apps; a renderer is
-  /// built with them, so a change of any of them replaces it.
+  /// built with them, except a web page, which takes colour changes in place.
   var engineOptions: WallpaperEngineOptions? = nil
   var sceneQuality: SceneQualitySettings? = nil
   var lutFile: String? = nil
@@ -197,7 +197,7 @@ struct LockScreenScene: Codable, Equatable {
       && plainVideo == other.plainVideo && nativeVideoFile == other.nativeVideoFile
       && sceneStoragePath == other.sceneStoragePath
       && sceneStorageScreenKey == other.sceneStorageScreenKey
-      && engineOptions == other.engineOptions && sceneQuality == other.sceneQuality
+      && (webEntryFile != nil || engineOptions == other.engineOptions) && sceneQuality == other.sceneQuality
       && lutFile == other.lutFile && borderColor == other.borderColor
       && desktopLayerStateWallpaperID == other.desktopLayerStateWallpaperID
       && (desktopLayerStateWallpaperID == nil || displayID == other.displayID)

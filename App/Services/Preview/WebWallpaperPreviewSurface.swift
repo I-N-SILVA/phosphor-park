@@ -39,6 +39,7 @@ final class WebWallpaperPreviewSurface: NSObject, WallpaperPreviewSurface, WKUID
         page.addUserScript(WKUserScript(
             source: Self.denyCaptureScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         page.attach(to: content)
+        page.applyColors(WebWallpaperColors(request.engineOptions))
         page.onLoaded = { [weak self] in
             guard let self, !stopped else { return }
             for property in fetchAll {
@@ -88,10 +89,12 @@ final class WebWallpaperPreviewSurface: NSObject, WallpaperPreviewSurface, WKUID
         page.load()
     }
 
-    /// The page already hands its listener only the properties whose values changed.
-    /// A web page has no Wallpaper Engine options.
-    func applyEngineOptions(_ options: WallpaperEngineOptions) throws {}
+    func applyEngineOptions(_ options: WallpaperEngineOptions) throws {
+        guard !stopped else { return }
+        page.applyColors(WebWallpaperColors(options))
+    }
 
+    /// The page already hands its listener only the properties whose values changed.
     func applyProperties(_ json: String) throws {
         guard !stopped else { return }
         page.applyUserProperties(json: WebWallpaperHost.substituting(replacements, in: json) ?? json)

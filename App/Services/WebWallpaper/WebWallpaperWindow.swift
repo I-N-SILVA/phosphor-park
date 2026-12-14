@@ -203,6 +203,7 @@ final class WebWallpaperPage: NSObject, WKNavigationDelegate {
     private var lastLoadFinished: ContinuousClock.Instant?
     private weak var container: NSView?
     private var placeholder: NSImageView?
+    private(set) var colors = WebWallpaperColors.identity
     private(set) var hostSuspended = false
     /// The last frame captured when the view left the window tree; nil while the
     /// view is attached or when the snapshot failed. The desktop poster sync is
@@ -634,6 +635,15 @@ final class WebWallpaperPage: NSObject, WKNavigationDelegate {
         deliverRenderScale()
     }
 
+    /// Filter the page and its replacement, not the switch veil, which already holds final pixels.
+    func applyColors(_ colors: WebWallpaperColors) {
+        guard self.colors != colors else { return }
+        self.colors = colors
+        webView.wantsLayer = true
+        colors.apply(to: webView.layer)
+        colors.apply(to: placeholder?.layer)
+    }
+
     /// The refresh rate of the display the page is on. It sets the rate the page
     /// draws at, so a frame rate that reached the old rate may no longer reach the
     /// new one (a display moved to a lower refresh), and a running document is
@@ -837,6 +847,7 @@ final class WebWallpaperPage: NSObject, WKNavigationDelegate {
         placeholder.image = poster
         placeholder.wantsLayer = true
         container.addSubview(placeholder)
+        if colors != .identity { colors.apply(to: placeholder.layer) }
         self.placeholder = placeholder
         suspensionPoster = poster
         webView.removeFromSuperview()

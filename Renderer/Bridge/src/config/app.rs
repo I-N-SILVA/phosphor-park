@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use wallpaper_core::project::{PostProcessing, QualityLevel, ScalingMode, SceneQuality};
 use wallpaper_core::{DisplayIdentity, DisplaySelector};
 
-use super::{Presence, read_frame_rate, resolve_frame_rate};
+use super::{EngineOptionsCfg, Presence, WallpaperConfig, read_frame_rate, resolve_frame_rate};
 
 pub const SCHEMA_VERSION: u32 = 1;
 pub const MIN_RENDER_SCALE: f32 = 0.25;
@@ -34,6 +34,38 @@ fn audio_response_smoothing_default() -> f32 {
     DEFAULT_AUDIO_RESPONSE_SMOOTHING
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(from = "EngineOptionsCfg")]
+pub struct GlobalColorAdjustments {
+    pub color_enabled: bool,
+    pub brightness: f64,
+    pub contrast: f64,
+    pub saturation: f64,
+    pub hue_shift: f64,
+}
+
+impl From<EngineOptionsCfg> for GlobalColorAdjustments {
+    fn from(options: EngineOptionsCfg) -> Self {
+        Self {
+            color_enabled: options.color_enabled,
+            brightness: options.brightness,
+            contrast: options.contrast,
+            saturation: options.saturation,
+            hue_shift: options.hue_shift,
+        }
+    }
+}
+
+impl GlobalColorAdjustments {
+    pub(crate) fn apply(self, options: &mut EngineOptionsCfg) {
+        options.color_enabled = self.color_enabled;
+        options.brightness = self.brightness;
+        options.contrast = self.contrast;
+        options.saturation = self.saturation;
+        options.hue_shift = self.hue_shift;
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -51,6 +83,8 @@ pub struct AppConfig {
     pub ui: UiCfg,
     pub experimental: ExperimentalCfg,
     pub quality: QualityCfg,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub global_color_adjustments: Option<GlobalColorAdjustments>,
     /// The stable identity of the display the `primary` block last described,
     /// so a change of main display can be told apart from a renamed one. Absent
     /// in older configurations and while the main display has no stable
@@ -75,6 +109,7 @@ impl Default for AppConfig {
             ui: UiCfg::default(),
             experimental: ExperimentalCfg::default(),
             quality: QualityCfg::default(),
+            global_color_adjustments: None,
             primary_display: None,
             monitors: Vec::new(),
             monitor_settings: Vec::new(),
@@ -691,6 +726,22 @@ pub fn normalize_audio_response_target_app(bundle_id: Option<&str>) -> Option<St
 }
 
 impl AppConfig {
+    pub(crate) fn active_colors(&self) -> Option<GlobalColorAdjustments> {
+        self.global_color_adjustments.filter(|colors| colors.color_enabled)
+    }
+
+    pub(crate) fn render_options<'a>(
+        &self,
+        wallpaper: &'a WallpaperConfig,
+        authored: Option<&EngineOptionsCfg>,
+    ) -> std::borrow::Cow<'a, EngineOptionsCfg> {
+        let mut options = wallpaper.effective_engine_options(authored);
+        if let Some(colors) = self.active_colors() {
+            colors.apply(options.to_mut());
+        }
+        options
+    }
+
     #[must_use]
     pub fn effective_audio_response_tuning(&self) -> wallpaper_core::AudioResponseTuning {
         wallpaper_core::AudioResponseTuning {

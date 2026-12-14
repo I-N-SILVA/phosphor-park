@@ -5,7 +5,8 @@ import Foundation
 enum SettingsRegistry {
   static let items: [SettingsItem] =
     QuickSettingsSection.items + GeneralSettingsSection.items + AppearanceSettingsSection.items
-    + DesktopSettingsSection.items + WidgetsSettingsSection.items + PlaybackSettingsSection.items
+    + DesktopSettingsSection.items + WallpaperColorSettingsGroup.items
+    + WidgetsSettingsSection.items + PlaybackSettingsSection.items
     + PerformanceSettingsSection.items + DisplaysSettingsSection.items
     + ShortcutsSettingsSection.items + LibrarySettingsSection.items + StorageSettingsSection.items
     + AboutSettingsSection.items
@@ -22,6 +23,7 @@ enum SettingsRegistry {
   static func unofferedItems(_ controller: PanelController) -> Set<String> {
     QuickSettingsSection.unofferedItems(controller)
       .union(DesktopSettingsSection.unofferedItems(controller))
+      .union(WallpaperColorSettingsGroup.unofferedItems(controller))
       .union(PlaybackSettingsSection.unofferedItems(controller))
       .union(PerformanceSettingsSection.unofferedItems(controller))
       .union(AboutSettingsSection.unofferedItems(controller))

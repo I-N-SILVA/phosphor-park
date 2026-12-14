@@ -4,12 +4,12 @@
 
 use wallpaper_core::{SceneTraits, project::SceneUserOptions};
 
-use super::display_position::{identified_display, running};
+use super::display_position::{identified_display, new_engine, running};
 use crate::{
     BridgeEngineOptionEdit, BridgeEngineOptionId, BridgeEngineOptions, BridgeErrorKind,
     BridgePropertyValue, WallpaperBridge,
     api::BridgeBuilder,
-    config::ConfigStore,
+    config::{ConfigStore, GlobalColorAdjustments},
     engine::{EngineFacade as _, FakeEngineFacade},
     paths::BridgePaths,
 };
@@ -305,6 +305,147 @@ fn install_preset(paths: &BridgePaths, id: &str, base: &str, preset: serde_json:
     let path = paths.project_json(id);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, manifest.to_string()).unwrap();
+}
+
+fn global_colors() -> GlobalColorAdjustments {
+    GlobalColorAdjustments {
+        color_enabled: true,
+        brightness: 30.0,
+        contrast: 40.0,
+        saturation: 60.0,
+        hue_shift: 70.0,
+    }
+}
+
+#[tokio::test]
+async fn global_colors_override_playback_not_the_wallpaper_or_its_draft() {
+    use BridgeEngineOptionId as Id;
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    let id = "100";
+    engine.set_snapshot(vec![identified_display(7)]);
+    install_preset(&h.paths, id, SCENE, serde_json::json!({
+        "wec_e": true, "wec_hue": 82, "wcc_v": "amber", "wcc_amt": 37
+    }));
+    h.bridge.refresh_library().await.unwrap();
+    h.bridge.set_display_config_enabled(id.into(), "7".into(), true).await.unwrap();
+    h.edit(id, Id::Brightness, number(65.0)).await.unwrap();
+    h.bridge.apply_wallpaper_options(id.into(), true).await.unwrap();
+    engine.set_snapshot(running(&engine.rendered_scenes()));
+    let saved = engine.rendered_scenes()[0].user_options.clone();
+    let file = h._home.path().join("store/wallpapers/100.json");
+    let contents = std::fs::read(&file).unwrap();
+    h.edit(id, Id::FlipHorizontal, on(true)).await.unwrap();
+    let draft = h.options(id).await;
+    let global = global_colors();
+    let updated = h.bridge.set_global_color_adjustments(Some(global)).await.unwrap();
+    assert_eq!(updated.settings.global_color_adjustments, Some(global));
+    let active = engine.rendered_scenes()[0].user_options.clone();
+    assert_eq!((active.color_enabled, active.brightness, active.contrast, active.saturation, active.hue),
+               (true, 30.0, 40.0, 60.0, 70.0));
+    assert_eq!((active.lut.as_str(), active.lut_strength), ("amber", 37.0));
+    assert!(!active.flip_horizontal);
+    assert_eq!(h.options(id).await, draft);
+    let count = engine.reconcile_call_count();
+    h.bridge.set_global_color_adjustments(Some(global)).await.unwrap();
+    assert_eq!(engine.reconcile_call_count(), count);
+    let lock = h.bridge.lock_screen_scenes().await.unwrap();
+    let options = lock[0].engine_options.as_ref().unwrap();
+    assert_eq!((options.hue_shift, options.flip_horizontal), (70.0, false));
+    let preview = h.bridge.wallpaper_preview(id.into(), "7".into(), vec![], vec![]).await.unwrap();
+    let options = preview.engine_options.unwrap();
+    assert_eq!((options.brightness, options.flip_horizontal), (30.0, true));
+    h.bridge.preview_wallpaper_properties(id.into(), true, vec![], vec![]).await.unwrap();
+    let (_, shown) = engine.preview_user_options_calls().last().cloned().unwrap();
+    assert_eq!((shown.hue, shown.flip_horizontal), (70.0, true));
+    h.bridge.preview_wallpaper_properties(id.into(), false, vec![], vec![]).await.unwrap();
+    assert_eq!(engine.preview_user_options_calls().last().unwrap().1, active);
+
+    let off = GlobalColorAdjustments { color_enabled: false, ..global };
+    h.bridge.set_global_color_adjustments(Some(off)).await.unwrap();
+    assert_eq!(engine.rendered_scenes()[0].user_options, saved);
+    assert_eq!((saved.brightness, saved.hue), (65.0, 82.0));
+    assert_eq!(std::fs::read(file).unwrap(), contents);
+    let (other, _other_release) = new_engine();
+    let reopened = open_bridge(&other, &h.paths, h._home.path());
+    assert_eq!(reopened.settings_snapshot().await.unwrap().global_color_adjustments, Some(off));
+}
+
+#[tokio::test]
+async fn global_colors_follow_new_video_and_web_assignments_and_their_native_exports() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    engine.set_snapshot(vec![identified_display(7), identified_display(9)]);
+    let global = global_colors();
+    h.bridge.set_global_color_adjustments(Some(global)).await.unwrap();
+    for (id, project, file) in [("200", VIDEO, "clip.mp4"), ("300", WEB, "index.html")] {
+        install_preset(&h.paths, id, project, serde_json::json!({}));
+        std::fs::write(h.paths.project_json(id).with_file_name(file), b"fixture").unwrap();
+        h.bridge.refresh_library().await.unwrap();
+        h.bridge.set_display_config_enabled(id.into(), "7".into(), true).await.unwrap();
+        h.bridge.apply_wallpaper_options(id.into(), true).await.unwrap();
+        if project == VIDEO {
+            h.bridge.set_display_mode("9".into(), crate::BridgeDisplayMode::Mirror).await.unwrap();
+            h.bridge.set_mirror_target("9".into(), "7".into()).await.unwrap();
+        }
+        let preview = h.bridge.wallpaper_preview(id.into(), "7".into(), vec![], vec![]).await.unwrap();
+        let options = preview.engine_options.unwrap();
+        assert!(options.color_enabled);
+        assert_eq!(options.hue_shift, 70.0);
+        let native = h.bridge.native_wallpaper_scenes(id.into()).await.unwrap();
+        assert_eq!(native[0].engine_options.as_ref(), Some(&options));
+        if project == VIDEO {
+            let videos = h.bridge.native_video_wallpapers().await.unwrap();
+            assert_eq!(videos.len(), 2);
+            assert!(videos.iter().all(|row| row.engine_options == options));
+        } else {
+            let pages = h.bridge.web_wallpapers().await.unwrap();
+            assert_eq!(pages.len(), 2);
+            assert!(pages.iter().all(|row| row.engine_options.as_ref() == Some(&options)));
+        }
+    }
+    let reconciles = engine.reconcile_call_count();
+    h.bridge.set_global_color_adjustments(None).await.unwrap();
+    assert_eq!(engine.reconcile_call_count(), reconciles);
+    assert!(h.bridge.web_wallpapers().await.unwrap()[0].engine_options.is_none());
+    assert!(h.bridge.lock_screen_scenes().await.unwrap()[0].engine_options.is_none());
+}
+
+#[tokio::test]
+async fn global_colors_reject_invalid_edits_and_bound_saved_values() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    for contrast in [-1.0, f64::NAN, 101.0] {
+        let invalid = GlobalColorAdjustments { contrast, ..global_colors() };
+        let error = h.bridge.set_global_color_adjustments(Some(invalid)).await.unwrap_err();
+        assert_eq!(error.kind(), BridgeErrorKind::InvalidInput);
+    }
+    assert!(h.bridge.settings_snapshot().await.unwrap().global_color_adjustments.is_none());
+    let config: crate::config::AppConfig = toml::from_str(
+        "[global_color_adjustments]\ncolor_enabled = true\nbrightness = -1\nsaturation = 150\nhue_shift = nan",
+    ).unwrap();
+    let colors = config.global_color_adjustments.unwrap();
+    assert_eq!((colors.brightness, colors.contrast, colors.saturation, colors.hue_shift), (0.0, 50.0, 100.0, 50.0));
+}
+
+#[tokio::test]
+async fn global_colors_survive_unload_and_a_failed_change_does_not_replace_them() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    h.running_on_display("100", SCENE).await;
+    h.bridge.set_presentation_unloaded(true).await.unwrap();
+    let colors = global_colors();
+    h.bridge.set_global_color_adjustments(Some(colors)).await.unwrap();
+    assert!(engine.rendered_scenes().is_empty());
+    h.bridge.set_presentation_unloaded(false).await.unwrap();
+    assert_eq!(engine.rendered_scenes()[0].user_options.hue, 70.0);
+    engine.set_snapshot(running(&engine.rendered_scenes()));
+    engine.fail_reconcile_with("refused");
+    assert!(h.bridge.set_global_color_adjustments(None).await.is_err());
+    assert_eq!(h.bridge.settings_snapshot().await.unwrap().global_color_adjustments, Some(colors));
+    let saved = std::fs::read_to_string(h._home.path().join("store/config.toml")).unwrap();
+    let config: crate::config::AppConfig = toml::from_str(&saved).unwrap();
+    assert_eq!(config.global_color_adjustments, Some(colors));
 }
 
 #[tokio::test]

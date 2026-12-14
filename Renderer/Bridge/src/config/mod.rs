@@ -5,7 +5,7 @@ pub mod wallpaper;
 pub mod writer;
 
 pub use app::{
-    AppConfig, BatteryModeCfg, FilterCfg, GeneralCfg, MonitorCfg, MonitorSettingsCfg, PowerCfg,
+    AppConfig, BatteryModeCfg, FilterCfg, GeneralCfg, GlobalColorAdjustments, MonitorCfg, MonitorSettingsCfg, PowerCfg,
     MsaaCfg, PostProcessingCfg, QualityCfg, QualityInForce, QualityLevelCfg, QualityProfileCfg,
     SceneQualityCfg, SceneResolutionCfg, SerializedSelector, UiCfg, WindowGeom,
     clamp_audio_response_noise_floor_db, clamp_audio_response_sensitivity,

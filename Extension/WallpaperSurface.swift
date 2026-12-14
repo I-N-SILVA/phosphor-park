@@ -649,6 +649,7 @@ final class WallpaperSurface: LockScreenSurfaceLifecycle {
       language: scene.effectiveLanguage,
       mediaIntegrationEnabled: desiredWebMediaEnabled,
       audioResponseEnabled: !preview && isLivePresentationContent && scene.effectiveAudioResponseEnabled)
+    page.colors = WebWallpaperColors(scene.engineOptions)
     web = page
     firstFrameReply = completion
     page.onAudioSubscriptionChanged = { [weak self] _ in
@@ -764,6 +765,7 @@ final class WallpaperSurface: LockScreenSurfaceLifecycle {
         try web.update(propertiesJSON: scene.propertiesJSON ?? "{}", fps: scene.fps,
           paused: rendererPaused, renderScale: scene.effectiveRenderScale,
           language: scene.effectiveLanguage)
+        web.colors = WebWallpaperColors(scene.engineOptions)
       } catch {
         contentError = error
         web.stop()
@@ -1068,8 +1070,8 @@ final class WallpaperSurface: LockScreenSurfaceLifecycle {
 
   func snapshot(reply: @escaping (Any?, Error?) -> Void) {
     if let web, !web.isPaused, !rendererPaused, !stopped {
-      web.snapshot { [weak self] result in
-        guard let self else { reply(nil, CancellationError()); return }
+      web.snapshot { [weak self, weak web] result in
+        guard let self, let web, self.web === web else { reply(nil, CancellationError()); return }
         do {
           let image = try result.get()
           guard let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -1077,7 +1079,7 @@ final class WallpaperSurface: LockScreenSurfaceLifecycle {
           }
           let frame = try Self.snapshot(pixels)
           self.latestSnapshot = frame
-          reply(try WallpaperRuntime.snapshotReply(frame), nil)
+          reply(try WallpaperRuntime.snapshotReply(web.colors.rendered(frame)), nil)
         } catch { reply(nil, error) }
       }
       return
@@ -1103,7 +1105,7 @@ final class WallpaperSurface: LockScreenSurfaceLifecycle {
         guard let latestSnapshot else {
           throw WallpaperRuntime.failure("Wallpaper frame is not ready.")
         }
-        reply(try WallpaperRuntime.snapshotReply(latestSnapshot), nil)
+        reply(try WallpaperRuntime.snapshotReply(web?.colors.rendered(latestSnapshot) ?? latestSnapshot), nil)
       } catch { reply(nil, error) }
       return
     }
