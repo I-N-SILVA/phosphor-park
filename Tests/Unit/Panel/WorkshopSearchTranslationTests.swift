@@ -87,6 +87,27 @@ final class WorkshopSearchTranslationTests: MediaPanelTestCase {
     XCTAssertEqual(panel.controller.workshopBrowse.translation, shown, "with its line")
   }
 
+  func testAnAuthorSearchUsesTheTypedWordsAndBackKeepsTheWorkshopTranslation() async throws {
+    let panel = try makePanel()
+    let model = panel.controller.workshopBrowser
+    let sleeper = ManualSleeper()
+    model.sleep = sleeper.closure
+    try await type("猫", into: panel, sleeper: sleeper)
+    let previous = try XCTUnwrap(panel.controller.workshopBrowse.translation)
+    let translations = backend.translations
+    try await panel.controller.openWorkshopAuthor(id: "76561198000000001", name: "Author")
+    XCTAssertEqual(model.text, "")
+    XCTAssertNil(panel.controller.workshopBrowse.translation)
+    model.edit(text: "风景")
+    await model.search().value
+    XCTAssertEqual(panel.workshop.searchText, "风景")
+    XCTAssertEqual(backend.translations, translations)
+    XCTAssertEqual(panel.workshop.searchTranslation, previous)
+    await model.goBack().value
+    XCTAssertEqual(model.text, "猫")
+    XCTAssertEqual(panel.controller.workshopBrowse.translation, previous)
+  }
+
   func testSearchingAsTypedOutlivesTheWindow() async throws {
     let panel = try makePanel()
     let model = panel.controller.workshopBrowser

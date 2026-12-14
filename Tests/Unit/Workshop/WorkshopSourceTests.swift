@@ -341,6 +341,151 @@ final class WorkshopSourceTests: XCTestCase {
     XCTAssertNil(fixture.cookies.compactMap { $0 }.first, "An author's public page is read without a session")
   }
 
+  func testAuthorSearchFillsPagesInProfileOrderAndRefinesWithoutRereadingThem() async throws {
+    let ids = (1...65).reversed().map(String.init)
+    var matches: [String] = []
+    for (offset, id) in ids.enumerated() {
+      let hidden = offset == 0
+      var row = detailsRow(id, tags: ["Scene", "Nature", hidden ? "Mature" : "Everyone"])
+      if offset.isMultiple(of: 2) {
+        row["title"] = "Café \(id)"
+        if !hidden { matches.append(id) }
+      }
+      fixture.details[id] = row
+    }
+    for page in 1...3 {
+      let slice = ids.dropFirst((page - 1) * 30).prefix(30)
+      fixture.profilePages[Self.author, default: [:]][page] = profileHTML(ids: Array(slice), name: "Author", total: "65")
+    }
+    let store = fixture.store
+    store.searchText = "rain"
+    let author = WorkshopSource.creator(id: Self.author, name: "Old name")
+    store.open(author)
+    try await finished(store)
+    XCTAssertEqual(store.searchText, "")
+    XCTAssertEqual(store.totalCount, 65)
+    XCTAssertEqual(store.items.map(\.id), Array(ids[1..<30]))
+
+    store.searchText = "  nature CAFE  "
+    store.search()
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.id), Array(matches.prefix(30)))
+    XCTAssertEqual(store.totalPages, 2)
+    XCTAssertEqual(store.totalCount, matches.count)
+    XCTAssertFalse(store.hasPartialResults)
+    XCTAssertEqual(store.sourceTitle, "Author")
+    XCTAssertTrue(store.items.allSatisfy { $0.creator == "Author" })
+
+    store.loadPage(2)
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.id), Array(matches.dropFirst(30)))
+    XCTAssertEqual(store.browseURL, WorkshopService.profileURL(steamID: Self.author, list: .items, page: 3))
+    let selected = try XCTUnwrap(store.items.first)
+    store.selectedItem = selected
+    store.open(.collection(id: "77", title: "Night"), leavingAt: 120)
+    XCTAssertEqual(store.back(), 120)
+    XCTAssertEqual(store.source, author)
+    XCTAssertEqual(store.searchText, "nature CAFE")
+    XCTAssertEqual(store.page, 2)
+    XCTAssertEqual(store.selectedItem, selected)
+    store.loadPage(1)
+    XCTAssertFalse(store.isLoading)
+    XCTAssertEqual(store.items.map(\.id), Array(matches.prefix(30)))
+
+    store.searchText = "Item 2"
+    store.search()
+    try await finished(store)
+    XCTAssertEqual(store.page, 1)
+    XCTAssertEqual(store.items.map(\.id), ["62", "52", "42", "32", "28", "26", "24", "22", "20", "12", "2"])
+    store.searchText = "no match"
+    store.search()
+    try await finished(store)
+    XCTAssertTrue(store.items.isEmpty)
+    XCTAssertEqual(store.totalCount, 0)
+    XCTAssertEqual(store.totalPages, 1)
+    store.searchText = " \n"
+    store.search()
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.id), Array(ids[1..<30]))
+    XCTAssertEqual(store.totalCount, 65)
+    XCTAssertEqual(fixture.detailsRequests, 3, "the three profile pages were read once across edits")
+    XCTAssertEqual(fixture.browsePagesRequested, [], "no search went to the global Workshop")
+    store.search()
+    try await finished(store)
+    XCTAssertEqual(fixture.detailsRequests, 4, "refresh reads the profile again")
+    store.open(.browse)
+    XCTAssertEqual(store.searchText, "rain")
+  }
+
+  func testSparseAuthorSearchCanContinueBeyondTheReadLimit() async throws {
+    let store = fixture.store
+    let pages = WorkshopStore.maxSteamPagesPerPage + 1
+    for page in 1...pages {
+      let id = String(page)
+      fixture.profilePages[Self.author, default: [:]][page] = profileHTML(ids: [id], name: "Author", total: String(pages * 30))
+      var row = detailsRow(id, tags: ["Scene"])
+      row["title"] = page == pages ? "星空" : "Forest"
+      fixture.details[id] = row
+    }
+    store.open(.creator(id: Self.author, name: "Author"))
+    try await finished(store)
+    store.prefetchesNextPage = true
+    let prefetch = expectation(description: "no second batch without Next")
+    prefetch.isInverted = true
+    var batches = 0
+    store.onPreviewsAvailable = { _ in
+      batches += 1
+      if batches > 1 { prefetch.fulfill() }
+    }
+    store.searchText = "星空"
+    store.search()
+    try await finished(store)
+    await fulfillment(of: [prefetch], timeout: 0.1)
+    store.onPreviewsAvailable = nil
+    XCTAssertEqual(fixture.detailsRequests, WorkshopStore.maxSteamPagesPerPage)
+    XCTAssertTrue(store.items.isEmpty)
+    XCTAssertTrue(store.hasPartialResults)
+    XCTAssertEqual(store.totalPages, 2)
+    store.loadPage(2)
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.title), ["星空"])
+    XCTAssertEqual(store.totalCount, 1)
+    XCTAssertFalse(store.hasPartialResults)
+    store.loadPage(1)
+    XCTAssertEqual(store.totalCount, 1, "the first page keeps the final count")
+    XCTAssertFalse(store.hasPartialResults)
+    XCTAssertEqual(fixture.detailsRequests, pages)
+  }
+
+  func testReopeningASparseAuthorSearchKeepsTheScanBoundarySeparateFromTheFirstMatch() async throws {
+    let store = fixture.store
+    let pages = WorkshopStore.maxSteamPagesPerPage + 1
+    for page in 1...pages {
+      let id = String(page)
+      fixture.profilePages[Self.author, default: [:]][page] = profileHTML(
+        ids: [id], name: "Author", total: String(pages * 30))
+      var row = detailsRow(id, tags: ["Scene"])
+      row["title"] = page == 2 || page == pages ? "Ocean" : "Forest"
+      fixture.details[id] = row
+    }
+    store.open(.creator(id: Self.author, name: "Author"))
+    try await finished(store)
+    store.searchText = "ocean"
+    store.search()
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.id), ["2"])
+    XCTAssertEqual(store.browseURL, WorkshopService.profileURL(steamID: Self.author, list: .items, page: 2))
+    store.unload()
+    store.loadIfNeeded()
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.id), ["2"])
+    XCTAssertEqual(store.totalPages, 2)
+    store.loadPage(2)
+    try await finished(store)
+    XCTAssertEqual(store.items.map(\.id), [String(pages)])
+    XCTAssertEqual(store.totalCount, 2)
+  }
+
   func testSubscriptionsAreReadWithTheSessionAndEveryPageOfThem() async throws {
     let session = try XCTUnwrap(SteamWebSession(cookie: "\(Self.author)||0123456789abcdef0123"))
     fixture.subscriptionPages = [
@@ -1817,6 +1962,10 @@ private final class SourceFixture {
     get { answers.read { $0.profiles } }
     set { answers.write { $0.profiles = newValue } }
   }
+  var profilePages: [String: [Int: Data]] {
+    get { answers.read { $0.profilePages } }
+    set { answers.write { $0.profilePages = newValue } }
+  }
   var subscriptionPages: [Int: Data] {
     get { answers.read { $0.subscriptionPages } }
     set { answers.write { $0.subscriptionPages = newValue } }
@@ -1925,6 +2074,7 @@ private final class SourceAnswers: @unchecked Sendable {
     var collection = Data()
     var details: [String: [String: Any]] = [:]
     var profiles: [String: Data] = [:]
+    var profilePages: [String: [Int: Data]] = [:]
     var subscriptionPages: [Int: Data] = [:]
     var subscriptionsGate: DispatchSemaphore?
     var subscriptionReads = 0
@@ -2045,7 +2195,9 @@ private final class SourceAnswers: @unchecked Sendable {
           state.favoriteProfilesRequested.append(String(parts[1]))
           return (200, [:], state.favoritePages[order] ?? Data())
         }
-        return (200, [:], state.profiles[String(parts[1])] ?? Data())
+        let page = Int(value("p") ?? "1") ?? 1
+        let author = String(parts[1])
+        return (200, [:], state.profilePages[author]?[page] ?? state.profiles[author] ?? Data())
       }
     }
   }

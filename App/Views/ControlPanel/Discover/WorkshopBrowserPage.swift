@@ -3,7 +3,7 @@ import SwiftUI
 /// The Steam Workshop page: the lists and the tools above, 30 tiles to a page, the pager beneath.
 /// The search bar above it is the detail column's (`PageSearchBar`).
 ///
-/// Steam does the searching, sorting and filtering; the page asks and shows what comes back. A tile
+/// The page asks the store for a list and shows what comes back. A tile
 /// is a Workshop item with the download it wears, and the inspector beside the page says the rest.
 /// The page keeps no state of its own beyond what the model holds: leaving it releases every
 /// animation, and the window's close and reopen bring back the grid where it was.
@@ -295,6 +295,15 @@ struct WorkshopEmptyStateView: View {
           .buttonStyle(.panelSecondary)
       }
       .seasonalArt(.noResults)
+    case .continueAuthorSearch(let nextPage):
+      PanelEmptyState(verbatim: L("No matches on these pages"), systemImage: "magnifyingglass") {
+        Button {
+          model.showPage(nextPage)
+        } label: {
+          Label("Continue searching", systemImage: "chevron.right")
+        }
+        .buttonStyle(.panelSecondary)
+      }
     case .clearFilters(let count):
       PanelEmptyState(
         verbatim: L("No wallpapers found"), systemImage: "line.3.horizontal.decrease.circle",

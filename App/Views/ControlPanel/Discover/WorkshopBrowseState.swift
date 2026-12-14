@@ -34,9 +34,9 @@ struct WorkshopSourceState: Equatable {
     }
   }
 
-  /// Steam searches and sorts only the wallpapers and collections lists; the others show their
-  /// own order, so the search field and the sort menu are hidden.
+  /// Author searches keep the profile's order; only the two Steam search lists offer sorts.
   var isSearchable: Bool { source.isSearchable }
+  var isSortable: Bool { source.usesSteamSearch }
 }
 
 /// The Steam Workshop page's list-level state: the tiles, where they come from, how far paging has
@@ -56,6 +56,7 @@ struct WorkshopBrowseState: Equatable {
   let pager: ResultPager
   /// What Steam counted for the query, and how much of it its 1,000 pages can serve.
   let totalCount: Int
+  let hasPartialResults: Bool
   let reachableCount: Int
   /// A search is under way: Steam is asked, or the words are still being translated into English
   /// before it is.
@@ -105,12 +106,13 @@ struct WorkshopBrowseState: Equatable {
       page: workshop.page, totalPages: workshop.totalPages, isLoading: isLoading,
       maxPages: WorkshopStore.maxPages)
     totalCount = workshop.totalCount
+    hasPartialResults = workshop.hasPartialResults
     reachableCount = workshop.reachableCount
     self.isLoading = isLoading
     hasLoaded = workshop.hasLoaded
     errorMessage = workshop.errorMessage
     isLookup = workshop.committedQuery?.itemID != nil
-    translation = workshop.committedQuery.flatMap { $0.source.isSearchable ? $0.translation : nil }
+    translation = workshop.committedQuery.flatMap { $0.source == shown && shown.usesSteamSearch ? $0.translation : nil }
     isDegraded = workshop.isDegraded
     steamURL = workshop.browseURL
     isSignedInToSteam = workshop.steamWebSession != nil

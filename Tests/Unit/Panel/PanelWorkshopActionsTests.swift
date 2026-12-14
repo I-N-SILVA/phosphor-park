@@ -40,7 +40,8 @@ final class PanelWorkshopActionsTests: MediaPanelTestCase {
     var source = controller.workshopBrowse.source
     XCTAssertEqual(source.source, .creator(id: "76561198000000001", name: "Fixture Author"))
     XCTAssertEqual(source.name, "Fixture Author")
-    XCTAssertFalse(source.isSearchable, "an author's list has no search field or sort menu")
+    XCTAssertTrue(source.isSearchable)
+    XCTAssertFalse(source.isSortable)
     XCTAssertNil(source.list, "an opened author is none of the tabs")
     XCTAssertTrue(source.canGoBack)
 
@@ -51,6 +52,8 @@ final class PanelWorkshopActionsTests: MediaPanelTestCase {
 
     try await controller.openWorkshopCollection(id: "3768533622", title: "Night skies")
     XCTAssertEqual(controller.workshopBrowse.source.source.key, "collection")
+    XCTAssertFalse(controller.workshopBrowse.source.isSearchable)
+    XCTAssertFalse(controller.workshopBrowse.source.isSortable)
     for (id, title) in [("../3", ""), ("", "x"), (String(repeating: "9", count: 21), "x"), ("12", String(repeating: "t", count: 513))] {
       do {
         try await controller.openWorkshopCollection(id: id, title: title)

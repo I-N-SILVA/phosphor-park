@@ -25,6 +25,7 @@ enum WorkshopEmptyState: Equatable {
     /// Words and filters together can hide everything.
     case clearSearchAndFilters
     case clearSearch
+    case continueAuthorSearch(nextPage: Int)
     case clearFilters(count: Int)
     /// A list Steam does not filter itself (subscriptions, an author's or a collection's items,
     /// collections while a rating is hidden) can have its whole page screened away while later
@@ -73,7 +74,11 @@ enum WorkshopEmptyState: Equatable {
 
     // Personal, author and collection totals are read before local filtering. A zero total
     // cannot be caused by the sidebar; its badge also counts choices that broaden the list.
-    if !source.isSearchable {
+    let hasText = !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    if source.source.isAuthor, hasText, page < totalPages {
+      return .noResults(.continueAuthorSearch(nextPage: page + 1))
+    }
+    if !source.isSearchable || (source.source.isAuthor && !hasText) {
       if totalCount > 0 {
         return .noResults(.screened(isCollections: false, nextPage: page < totalPages ? page + 1 : nil))
       }
@@ -81,7 +86,6 @@ enum WorkshopEmptyState: Equatable {
       if source.source == .favorites { return .noResults(.browseWorkshopForFavorites) }
       return .noResults(.refresh)
     }
-    let hasText = !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     if hasText && filterCount > 0 { return .noResults(.clearSearchAndFilters) }
     if hasText { return .noResults(.clearSearch) }
     if filterCount > 0 { return .noResults(.clearFilters(count: filterCount)) }
@@ -107,6 +111,7 @@ enum WorkshopSummary: Equatable {
   /// The list came from the links of a Steam page whose markup changed.
   case degraded
   case results(Int)
+  case atLeast(Int)
   /// Nothing has loaded yet.
   case idle
 
@@ -114,12 +119,13 @@ enum WorkshopSummary: Equatable {
     make(
       source: browse.source.source, isLoading: browse.isLoading,
       isSignedIn: browse.isSignedInToSteam, hasLoaded: browse.hasLoaded,
-      totalCount: browse.totalCount, isLookup: browse.isLookup, isDegraded: browse.isDegraded)
+      totalCount: browse.totalCount, isLookup: browse.isLookup, isDegraded: browse.isDegraded,
+      hasPartialResults: browse.hasPartialResults)
   }
 
   static func make(
     source: WorkshopSource, isLoading: Bool, isSignedIn: Bool, hasLoaded: Bool, totalCount: Int,
-    isLookup: Bool, isDegraded: Bool
+    isLookup: Bool, isDegraded: Bool, hasPartialResults: Bool = false
   ) -> WorkshopSummary {
     if isLoading { return .searching }
     if source == .subscriptions, isSignedIn {
@@ -131,7 +137,7 @@ enum WorkshopSummary: Equatable {
     guard hasLoaded else { return .idle }
     if isLookup { return .lookup }
     if isDegraded { return .degraded }
-    return .results(totalCount)
+    return hasPartialResults ? .atLeast(totalCount) : .results(totalCount)
   }
 }
 
@@ -175,6 +181,7 @@ extension WorkshopSourceState {
     let count: String? =
       switch summary {
       case .results(let total): L("\(total) results")
+      case .atLeast(let total): total == 0 ? nil : L("At least \(total) results")
       case .subscriptions(let total): total.map { L("\($0) subscribed") }
       case .favorites(let total): total.map { L("\($0) favorites") }
       case .searching, .lookup, .degraded, .idle: nil

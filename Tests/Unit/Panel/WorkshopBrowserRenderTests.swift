@@ -354,9 +354,19 @@ final class WorkshopBrowserRenderTests: MediaPanelTestCase {
       "Command-F finds the Workshop's field")
     XCTAssertTrue(controller.shell.focusSearch())
 
-    // An author's wallpapers are in their own order: the field goes, and comes back with the list,
-    // and the page takes both changes.
     model.openAuthor(of: controller.workshopBrowse.items[0])
+    try await waitFor { controller.workshopBrowse.source.source.isAuthor }
+    try await settle(host, size: size)
+    let authorField = try XCTUnwrap(searchField(in: host.window))
+    XCTAssertEqual(authorField.placeholderString, L("Search this author’s wallpapers"))
+    XCTAssertTrue(controller.shell.focusSearch())
+    XCTAssertFalse(identifiers(in: host.hosting.view).contains("workshop-sort"))
+    model.goBack()
+    try await waitFor { controller.workshopBrowse.source.list == .browse }
+    try await settle(host, size: size)
+    XCTAssertEqual(searchField(in: host.window)?.placeholderString, L("Search Workshop or paste a link"))
+
+    try await controller.openWorkshopCollection(id: "77", title: "Night")
     try await waitFor { !controller.workshopBrowse.source.isSearchable }
     try await settle(host, size: size)
     try await settle(host) { searchField(in: host.window) == nil }

@@ -3281,6 +3281,15 @@
     "Search “%@” instead" : {
       "localizations" : {"pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Buscar “%@” em vez disso"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "대신 “%@” 검색"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "代わりに「%@」で検索"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "改为搜索“%@”"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "改為搜尋「%@」"}}}
     },
+    "Search this author’s wallpapers" : {
+      "localizations" : {"en" : {"stringUnit" : {"state" : "translated", "value" : "Search this author’s wallpapers"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "搜索这位作者的壁纸"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "搜尋這位作者的桌布"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "この作者の壁紙を検索"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "이 제작자의 배경화면 검색"}}, "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Buscar nos papéis de parede deste autor"}}}
+    },
+    "No matches on these pages" : {
+      "localizations" : {"en" : {"stringUnit" : {"state" : "translated", "value" : "No matches on these pages"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "这些页面中没有匹配的壁纸"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "這些頁面中沒有符合的桌布"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "ここまでのページに一致する壁紙はありません"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "이 페이지들에 일치하는 배경화면이 없습니다"}}, "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Nenhum resultado nestas páginas"}}}
+    },
+    "Continue searching" : {
+      "localizations" : {"en" : {"stringUnit" : {"state" : "translated", "value" : "Continue searching"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "继续搜索"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "繼續搜尋"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "検索を続ける"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "계속 검색"}}, "pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Continuar buscando"}}}
+    },
     "Search wallpapers" : {
       "localizations" : {"pt-BR" : {"stringUnit" : {"state" : "translated", "value" : "Buscar papéis de parede"}}, "ko" : {"stringUnit" : {"state" : "translated", "value" : "배경화면 검색"}}, "ja" : {"stringUnit" : {"state" : "translated", "value" : "壁紙を検索"}}, "zh-Hans" : {"stringUnit" : {"state" : "translated", "value" : "搜索壁纸"}}, "zh-Hant" : {"stringUnit" : {"state" : "translated", "value" : "搜尋桌布"}}}
     },

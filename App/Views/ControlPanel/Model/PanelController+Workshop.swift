@@ -14,7 +14,11 @@ extension PanelController {
 
   /// The page's list-level state: tiles, source, paging, the last load's outcome.
   var workshopBrowse: WorkshopBrowseState {
-    WorkshopBrowseState(workshop, isTranslatingSearch: searchTranslation.isTranslating)
+    WorkshopBrowseState(workshop, isTranslatingSearch: isTranslatingWorkshopSearch)
+  }
+
+  var isTranslatingWorkshopSearch: Bool {
+    !workshop.source.isAuthor && searchTranslation.isTranslating
   }
 
   /// Everything one Discover tile wears. A tile calls this itself, so a progress tick re-renders
@@ -122,16 +126,19 @@ extension PanelController {
     guard text.count <= Self.maxTextLength, tags.count <= 32, tags.allSatisfy({ $0.count <= 128 }),
       excludedTags.count <= 64, excludedTags.allSatisfy({ $0.count <= 128 })
     else { throw InvalidControlValue() }
+    let author = workshop.source.authorID
     let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     let translation: WorkshopSearchTranslation? =
-      if typed == workshop.declinedTranslationText { nil } else {
+      if author != nil || typed == workshop.declinedTranslationText { nil } else {
         await searchTranslation.translation(for: text)
       }
-    guard !isStopped else { return }
+    guard !isStopped, workshop.source.authorID == author else { return }
     try await run(.immediate) {
       workshop.searchText = text
-      workshop.searchTranslation = translation
-      if workshop.declinedTranslationText != typed { workshop.declinedTranslationText = nil }
+      if author == nil {
+        workshop.searchTranslation = translation
+        if workshop.declinedTranslationText != typed { workshop.declinedTranslationText = nil }
+      }
       workshop.kind = kind
       workshop.sort = sort
       workshop.tags = tags
@@ -143,7 +150,13 @@ extension PanelController {
   /// Shows one of the three lists from its first page, and forgets where Back would have gone.
   /// Choosing the list already on show searches it again.
   func openWorkshop(_ list: WorkshopList) async throws {
-    try await run(.immediate) { workshop.open(list.source) }
+    try await run(.immediate) { openWorkshopSource(list.source) }
+  }
+
+  private func openWorkshopSource(_ source: WorkshopSource, leavingAt offset: Double = 0) {
+    let changesSearchScope = source.isAuthor || workshop.source.isAuthor
+    workshop.open(source, leavingAt: offset)
+    if changesSearchScope { workshopBrowser.resetSearchText() }
   }
 
   /// Lists Your favorites in another of Steam's orders, from the first page.
@@ -160,7 +173,7 @@ extension PanelController {
     guard SteamWebSession.isSteamID(id), name.count <= 256, scrollOffset.isFinite, scrollOffset >= 0 else {
       throw InvalidControlValue()
     }
-    try await run(.immediate) { workshop.open(.creator(id: id, name: name), leavingAt: scrollOffset) }
+    try await run(.immediate) { openWorkshopSource(.creator(id: id, name: name), leavingAt: scrollOffset) }
   }
 
   /// Opens a collection's wallpapers. A collection is a list, never a download. Back returns to the
@@ -169,7 +182,7 @@ extension PanelController {
     guard !id.isEmpty, id.count <= 20, UInt64(id) != nil, title.count <= 512, scrollOffset.isFinite,
       scrollOffset >= 0
     else { throw InvalidControlValue() }
-    try await run(.immediate) { workshop.open(.collection(id: id, title: title), leavingAt: scrollOffset) }
+    try await run(.immediate) { openWorkshopSource(.collection(id: id, title: title), leavingAt: scrollOffset) }
   }
 
   /// Installed's **Show in Steam Workshop**, for a Workshop link or id that is not installed:
@@ -180,10 +193,10 @@ extension PanelController {
   func lookUpWorkshopItem(id: String) async throws {
     guard WorkshopLink.isBareItemID(id) else { throw InvalidControlValue() }
     try await run(.immediate) {
-      workshop.searchText = id
+      workshop.browseSearchText = id
       workshop.searchTranslation = nil
       workshop.kind = .all
-      workshop.open(.browse)
+      openWorkshopSource(.browse)
     }
     // Opened after the search has started, so a first visit does not load the browse list too.
     try await navigate(.workshop)
@@ -195,7 +208,10 @@ extension PanelController {
   @discardableResult
   func workshopGoBack() async throws -> Double? {
     var offset: Double?
-    try await run(.immediate) { offset = workshop.back() }
+    try await run(.immediate) {
+      offset = workshop.back()
+      workshopBrowser.resetSearchText()
+    }
     return offset
   }
 

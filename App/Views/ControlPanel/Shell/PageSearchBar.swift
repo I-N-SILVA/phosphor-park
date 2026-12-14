@@ -10,7 +10,7 @@ import SwiftUI
 /// where the grid it searches starts. It stays one field across the pages and only changes its
 /// text, prompt and Return action. Settings searches in the same kind of field above its section
 /// list (`SettingsSectionList`), at that column's width. The Workshop's field is there only while
-/// the list on show is one Steam searches (an author's or a collection's wallpapers are not).
+/// the list on show is searchable (Wallpapers, Collections or an author's wallpapers).
 struct PageSearchBar: View {
   let selection: SidebarSelection
 
@@ -49,11 +49,12 @@ struct PageSearchBar: View {
       let source = controller.workshop.source
       guard source.isSearchable else { return nil }
       let model = controller.workshopBrowser
+      let prompt = source.isAuthor ? L("Search this author’s wallpapers") : L("Search Workshop")
       return .init(
         text: Binding(get: { model.text }, set: { model.edit(text: $0) }),
-        prompt: WorkshopSearchTrigger.invitesLink(for: source)
-          ? L("Search Workshop or paste a link") : L("Search Workshop"),
-        name: L("Search Steam Workshop"), submit: { model.search() })
+        prompt: WorkshopSearchTrigger.invitesLink(for: source) ? L("Search Workshop or paste a link") : prompt,
+        name: source.isAuthor ? prompt : L("Search Steam Workshop"),
+        submit: { model.search() })
     case .settings:
       return nil
     }

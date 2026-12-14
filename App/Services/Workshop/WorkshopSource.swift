@@ -18,13 +18,14 @@ enum WorkshopSource: Hashable, Sendable {
     /// A list of the signed-in account's own, which Steam reads with its session.
     var isPersonal: Bool { self == .subscriptions || self == .favorites }
 
-    /// Whether Steam searches and sorts it; the others are shown in their own order.
-    var isSearchable: Bool {
-        switch self {
-        case .browse, .collections: true
-        default: false
-        }
+    var authorID: String? {
+        if case .creator(let id, _) = self { return id }
+        return nil
     }
+
+    var isAuthor: Bool { authorID != nil }
+    var usesSteamSearch: Bool { self == .browse || self == .collections }
+    var isSearchable: Bool { isAuthor || usesSteamSearch }
 
     /// The name the panel knows it by.
     var key: String {

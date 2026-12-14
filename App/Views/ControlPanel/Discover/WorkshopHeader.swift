@@ -27,7 +27,7 @@ struct WorkshopHeader: View {
           .layoutPriority(1)
         Spacer(minLength: 8)
         HStack(spacing: 8) {
-          WorkshopTools(isSearchable: source.isSearchable, iconsOnly: density != .wide)
+          WorkshopTools(isSortable: source.isSortable, iconsOnly: density != .wide)
         }
         .fixedSize()
       }
@@ -206,7 +206,7 @@ struct WorkshopSourceTabs: View {
 
 /// Filter, the sort menu and Refresh, in words or as icons.
 private struct WorkshopTools: View {
-  let isSearchable: Bool
+  let isSortable: Bool
   let iconsOnly: Bool
 
   @Environment(PanelController.self) private var controller
@@ -215,7 +215,7 @@ private struct WorkshopTools: View {
     let model = controller.workshopBrowser
     let isLoading = controller.workshopBrowse.isLoading
     FilterButton(iconOnly: iconsOnly)
-    if isSearchable { SortMenu(iconOnly: iconsOnly) }
+    if isSortable { SortMenu(iconOnly: iconsOnly) }
     Button {
       model.refresh()
     } label: {
@@ -350,7 +350,7 @@ struct WorkshopSourceBar: View {
         .frame(width: 22, height: 22)
     }
     .buttonStyle(.panelCapsule)
-    .disabled(!source.canGoBack || isLoading)
+    .disabled(!source.canGoBack || (isLoading && !source.source.isAuthor))
     .help(L("Go back"))
     .accessibilityLabel(Text("Go back"))
     // The name is Steam's own, so it is never a catalog key.

@@ -270,7 +270,8 @@ final class WorkshopBrowserModelTests: MediaPanelTestCase {
     try await waitFor { panel.workshop.source.key == "creator" }
     var source = panel.controller.workshopBrowse.source
     XCTAssertNil(source.list, "an opened author is none of the tabs")
-    XCTAssertFalse(source.isSearchable, "its list has no search field and no sort menu")
+    XCTAssertTrue(source.isSearchable)
+    XCTAssertFalse(source.isSortable, "a search keeps the author's order")
     XCTAssertTrue(source.canGoBack)
 
     model.goBack()
@@ -278,6 +279,46 @@ final class WorkshopBrowserModelTests: MediaPanelTestCase {
     source = panel.controller.workshopBrowse.source
     XCTAssertEqual(source.list, .browse)
     XCTAssertFalse(source.canGoBack)
+  }
+
+  func testAuthorSearchHasItsOwnDraftAndNeverLeaksIntoATab() async throws {
+    let panel = try makePanel()
+    let model = panel.controller.workshopBrowser
+    let sleeper = ManualSleeper()
+    model.sleep = sleeper.closure
+    defer { sleeper.fireAll() }
+    try await open(panel)
+    model.edit(text: "ocean")
+    await model.search().value
+    try await loaded(panel)
+    let item = try XCTUnwrap(panel.workshop.items.first)
+    model.edit(text: "pending")
+    await sleeper.waitUntilPending(1)
+    model.openAuthor(of: item)
+    try await waitFor { panel.workshop.source.isAuthor }
+    XCTAssertEqual(model.text, "")
+    XCTAssertFalse(model.hasPendingSearch)
+    _ = model.takeScrollTarget()
+
+    model.edit(text: "123456")
+    await sleeper.waitUntilPending(1)
+    sleeper.fireNext()
+    try await waitFor { panel.workshop.searchText == "123456" }
+    XCTAssertTrue(panel.workshop.source.isAuthor)
+    XCTAssertFalse(panel.controller.workshopBrowse.isLookup)
+    XCTAssertEqual(model.takeScrollTarget(), 0)
+
+    model.edit(text: "not for collections")
+    await sleeper.waitUntilPending(1)
+    model.open(.collections)
+    try await waitFor { panel.workshop.source == .collections }
+    XCTAssertFalse(model.hasPendingSearch)
+    XCTAssertEqual(model.text, "ocean")
+    XCTAssertEqual(panel.workshop.searchText, "ocean")
+    XCTAssertTrue(panel.workshop.sourceHistory.isEmpty)
+    try await waitFor { self.searchTexts().last == "ocean" && !panel.workshop.isLoading }
+    XCTAssertFalse(searchTexts().contains("123456"))
+    XCTAssertTrue(panel.controller.workshopBrowse.source.isSortable)
   }
 
   /// Issue #226: Back shows the list as it was left, at once and without asking Steam again: its

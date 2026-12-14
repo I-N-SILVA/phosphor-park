@@ -62,11 +62,22 @@ final class WorkshopListStateTests: MediaPanelTestCase {
 
   func testAListSteamDoesNotSearchIgnoresTheSearchText() {
     XCTAssertEqual(
-      empty(.creator(id: "76561198000000001", name: "A"), text: "aurora"), .noResults(.refresh),
-      "the field is hidden for an author, so its text cannot explain an empty page")
+      empty(.collection(id: "9", title: "T"), text: "aurora"), .noResults(.refresh),
+      "the field is hidden inside a collection, so its text cannot explain an empty page")
     XCTAssertEqual(
-      empty(.creator(id: "76561198000000001", name: "A"), text: "aurora", filters: 2),
+      empty(.collection(id: "9", title: "T"), text: "aurora", filters: 2),
       .noResults(.refresh))
+  }
+
+  func testAnAuthorSearchCanBeClearedOrContinuedPastAnEmptyPage() {
+    let author = WorkshopSource.creator(id: "76561198000000001", name: "A")
+    XCTAssertEqual(empty(author, text: "aurora"), .noResults(.clearSearch))
+    XCTAssertEqual(empty(author, text: "aurora", filters: 2), .noResults(.clearSearchAndFilters))
+    XCTAssertEqual(
+      empty(author, pages: 2, text: "aurora"), .noResults(.continueAuthorSearch(nextPage: 2)))
+    XCTAssertEqual(
+      empty(author, total: 36, pages: 2), .noResults(.screened(isCollections: false, nextPage: 2)))
+    XCTAssertEqual(empty(author, filters: 2), .noResults(.refresh))
   }
 
   func testEmptyPersonalListsDoNotBlameFiltersThatDidNotHideAnything() {
@@ -180,6 +191,8 @@ final class WorkshopListStateTests: MediaPanelTestCase {
     let author = WorkshopSourceState(
       source: .creator(id: "76561198000000001", name: "Ana"), name: "Ana", canGoBack: true)
     XCTAssertEqual(author.titleSubtitle(summary: .results(12)), "Wallpapers by Ana · \(L("\(12) results"))")
+    XCTAssertEqual(author.titleSubtitle(summary: .atLeast(12)), "Wallpapers by Ana · \(L("At least \(12) results"))")
+    XCTAssertEqual(author.titleSubtitle(summary: .atLeast(0)), "Wallpapers by Ana")
     let collection = WorkshopSourceState(
       source: .collection(id: "9", title: ""), name: nil, canGoBack: true)
     XCTAssertEqual(collection.titleSubtitle(summary: .lookup), "Collection", "a link's one item has no count")

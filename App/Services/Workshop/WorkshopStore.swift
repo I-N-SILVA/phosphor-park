@@ -9,7 +9,7 @@ struct WorkshopQuery: Hashable, Sendable {
   var tags: [String] = []
   /// Steam `excludedtags[]`: an item carrying any of them is dropped.
   var excludedTags: [String] = []
-  /// Where the tiles come from; only the browse and collections lists read `text` and `sort`.
+  /// Where the tiles come from; authors use the text locally, never the sort.
   var source: WorkshopSource = .browse
   /// The order of the favorites list; no other source reads it.
   var favoritesOrder: WorkshopFavoritesOrder = .dateFavorited
@@ -19,6 +19,7 @@ struct WorkshopQuery: Hashable, Sendable {
   /// The Workshop item a pasted link or id names. Only the wallpapers list takes it: the
   /// other sources read `text` as words to search for.
   var itemID: String? { source == .browse ? WorkshopLink.itemID(in: text) : nil }
+  var searchesAuthor: Bool { source.isAuthor && !text.isEmpty }
 }
 
 struct WorkshopRequest: Hashable, Sendable {
@@ -60,7 +61,14 @@ struct ApplyOnArrival: Equatable, Sendable {
 @MainActor
 @Observable
 final class WorkshopStore {
-  var searchText = ""
+  var browseSearchText = ""
+  private var authorSearchText = ""
+  var searchText: String {
+    get { source.isAuthor ? authorSearchText : browseSearchText }
+    set {
+      if source.isAuthor { authorSearchText = newValue } else { browseSearchText = newValue }
+    }
+  }
   /// The English words a search typed in another language was translated into. The search
   /// sends them instead of `searchText` while that text is the one they translate.
   var searchTranslation: WorkshopSearchTranslation?
@@ -144,13 +152,14 @@ final class WorkshopStore {
   private(set) var page = 1
   private(set) var totalPages = 1
   private(set) var totalCount = 0
+  private(set) var hasPartialResults = false
   /// Results Steam can actually serve for the committed query: its result count capped by
   /// its 1,000 pages of 30, so the last page never asks for an unreachable item.
   private(set) var reachableCount = 0
   /// A panel page is one Steam page: 30 tiles, and never more than 1,000 pages. The grid lays
   /// those tiles out in as many columns as its width holds and scrolls the rest, so a window
-  /// resize only reflows the tiles and never changes what a page holds. Collections screened
-  /// for a hidden age rating are the exception: see `filledPage`.
+  /// resize only reflows the tiles and never changes what a page holds. Screened collections
+  /// and searches within an author's wallpapers are the exceptions: see `filledPage`.
   static let pageSize = WorkshopService.pageSize
   static let maxPages = WorkshopService.maxPages
   private(set) var isLoading = false
@@ -871,7 +880,7 @@ final class WorkshopStore {
   private(set) var failedRequest: WorkshopRequest?
   /// The pages read for one query (`PageCache`), so paging back never touches the network, plus
   /// fetches still in flight: a panel page's keyed by its whole request, a screened Steam page's
-  /// by Steam's page number. A search always starts a fresh cache, even for the same query.
+  /// by Steam's page number. An author text edit can reuse the underlying profile pages.
   @ObservationIgnored private var cache = PageCache()
   @ObservationIgnored private var cacheID = UUID()
   /// The page asked for last, so `unload()` knows what a load still on its way was for.
@@ -882,7 +891,7 @@ final class WorkshopStore {
   @ObservationIgnored private var collectionFetch: Task<[String], Error>?
   @ObservationIgnored private var screenedFetches: [Int: Task<WorkshopPage, Error>] = [:]
   /// How many Steam pages a panel page may read before it is shown with what it found, so a
-  /// search whose collections are nearly all screened out does not read Steam to its end.
+  /// search with few matches does not read Steam to its end.
   static let maxSteamPagesPerPage = 10
   /// Fetches the page after the one on show in the background, so paging forward is served
   /// from the cache like paging back. Off unless the owner opts in.
@@ -893,7 +902,7 @@ final class WorkshopStore {
 
   private var draftQuery: WorkshopQuery {
     let typed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    let translation = searchTranslation?.original == typed ? searchTranslation : nil
+    let translation = !source.isAuthor && searchTranslation?.original == typed ? searchTranslation : nil
     return WorkshopQuery(
       text: translation?.english ?? typed, kind: kind, sort: sort,
       tags: tags, excludedTags: excludedTags, source: source, favoritesOrder: favoritesOrder,
@@ -903,10 +912,10 @@ final class WorkshopStore {
   /// The Steam page showing the current page's tiles.
   var browseURL: URL {
     let query = committedQuery ?? draftQuery
+    let steamPage = Self.fillsPages(query) ? cache.filledPages[page]?.firstSteamPage ?? page : page
     switch query.source {
     case .browse, .collections:
       if let id = query.itemID { return WorkshopItem.pageURL(id: id) }
-      let steamPage = Self.fillsPages(query) ? cache.pageStarts[page]?.page ?? page : page
       return WorkshopService.browseURL(
         search: query.text, kind: query.source == .browse ? query.kind : .all, sort: query.sort,
         page: steamPage, tags: query.tags, excludedTags: query.excludedTags,
@@ -914,7 +923,7 @@ final class WorkshopStore {
     case .collection(let id, _):
       return WorkshopItem.pageURL(id: id)
     case .creator(let id, _):
-      return WorkshopService.profileURL(steamID: id, list: .items, page: page)
+      return WorkshopService.profileURL(steamID: id, list: .items, page: steamPage)
     case .subscriptions, .favorites:
       let list: WorkshopProfileList =
         query.source == .favorites ? .favorites(query.favoritesOrder) : .subscriptions
@@ -925,8 +934,11 @@ final class WorkshopStore {
 
   func search() {
     persistBrowseFilters()
-    resetCache(for: draftQuery)
-    load(WorkshopRequest(query: draftQuery, page: 1))
+    let query = draftQuery
+    let pages = cache.profilePages(for: query)
+    resetCache(for: query)
+    if query.searchesAuthor { cache.screenedPages = pages } else { cache.steamPages = pages }
+    load(WorkshopRequest(query: query, page: 1))
   }
 
   /// Takes back the sort and filters an earlier launch searched with. A stored value this build
@@ -971,6 +983,7 @@ final class WorkshopStore {
       history = []
     }
     source = next
+    if next.isAuthor { authorSearchText = "" }
     selectedItem = nil
     search()
   }
@@ -985,13 +998,13 @@ final class WorkshopStore {
   func back() -> Double? {
     guard let previous = history.popLast() else { return nil }
     let query = previous.query
+    source = query.source
     searchText = query.translation?.original ?? query.text
     kind = query.kind
     sort = query.sort
     tags = query.tags
     excludedTags = query.excludedTags
     favoritesOrder = query.favoritesOrder
-    source = query.source
     guard let kept = previous.kept else {
       selectedItem = nil
       search()
@@ -1062,6 +1075,7 @@ final class WorkshopStore {
     items = []
     page = 1
     totalCount = 0
+    hasPartialResults = false
     totalPages = 1
     reachableCount = 0
     committedQuery = nil
@@ -1390,53 +1404,74 @@ final class WorkshopStore {
     return task
   }
 
-  /// Whether a panel page is filled from several Steam pages: collections while an age rating
-  /// is hidden, which Steam cannot apply to them, so its pages come back with gaps.
+  /// Whether a panel page is filled from several Steam pages: Steam searches neither the
+  /// titles on a profile nor the ratings of the wallpapers inside collections.
   private static func fillsPages(_ query: WorkshopQuery) -> Bool {
-    query.source == .collections
+    if query.searchesAuthor { return true }
+    return query.source == .collections
       && WorkshopService.screensRatings(tags: query.tags, excludedTags: query.excludedTags)
   }
 
-  /// A panel page of screened collections, filled from as many Steam pages as it takes, on from
-  /// where the page before it stopped, so paging forward and back shows each collection once.
-  /// A page jumped to before the one ahead of it was shown starts where the pages read so far
-  /// suggest; that start, the page count and the result count are estimates.
+  /// A panel page of local matches, on from where the page before it stopped. Collections can
+  /// jump to estimated starts; an author's matches offer only pages whose starts are known.
   private func filledPage(_ number: Int, query: WorkshopQuery, cacheID: UUID) async throws -> WorkshopPage {
     let start = cache.pageStarts[number] ?? estimatedStart(of: number)
+    var firstSteamPage = start.page
+    let words = query.searchesAuthor ? query.text.split(whereSeparator: \.isWhitespace).map(String.init) : []
     var position: SteamPosition? = start
     var items: [WorkshopItem] = []
+    var title: String?
+    var extraMatches = 0
     var steamPageCount = 1
     var steamCount = 0
     var read = 0
-    while let current = position, items.count < Self.pageSize, read < Self.maxSteamPagesPerPage {
+    while let current = position, read < Self.maxSteamPagesPerPage {
       // A search, refresh or another list replaced this cache: read no more of Steam for it.
       guard self.cacheID == cacheID, !Task.isCancelled else { throw CancellationError() }
       // The next Steam page is likely needed too; asking for it now overlaps the two fetches.
-      if let known = cache.screenedPages.values.first?.totalPages, current.page < min(Self.maxPages, known) {
+      if read + 1 < Self.maxSteamPagesPerPage, let known = cache.screenedPages.values.first?.totalPages,
+        current.page < min(Self.maxPages, known)
+      {
         _ = fetchScreenedPage(current.page + 1, query: query, cacheID: cacheID)
       }
       let steam = try await fetchScreenedPage(current.page, query: query, cacheID: cacheID).value
       read += 1
       steamPageCount = min(Self.maxPages, max(1, steam.totalPages))
       steamCount = steam.totalCount
-      let kept = steam.items.dropFirst(current.offset)
+      title = title ?? steam.title
+      let matches = words.isEmpty ? steam.items : steam.items.filter { item in
+        words.allSatisfy { word in
+          item.title.localizedStandardContains(word) || item.tags.contains { $0.localizedStandardContains(word) }
+        }
+      }
+      let kept = matches.dropFirst(current.offset)
       let taken = kept.prefix(Self.pageSize - items.count)
+      if query.searchesAuthor, items.isEmpty, !taken.isEmpty { firstSteamPage = current.page }
       items += taken
       if taken.count < kept.count {
         position = SteamPosition(page: current.page, offset: current.offset + taken.count)
-      } else {
-        position = current.page < steamPageCount ? SteamPosition(page: current.page + 1, offset: 0) : nil
+        extraMatches = kept.count - taken.count
+        break
       }
+      position = current.page < steamPageCount ? SteamPosition(page: current.page + 1, offset: 0) : nil
+      if items.count == Self.pageSize, !query.searchesAuthor { break }
     }
     guard self.cacheID == cacheID else { throw CancellationError() }
     if cache.pageStarts[number] == nil { cache.pageStarts[number] = start }
-    cache.pageCounts[number] = items.count
+    cache.filledPages[number] = (items.count, firstSteamPage)
+    if let next = position, cache.pageStarts[number + 1] == nil { cache.pageStarts[number + 1] = next }
+    if query.searchesAuthor {
+      let count = (1...number).reduce(extraMatches) { $0 + (cache.filledPages[$1]?.count ?? 0) }
+      let pages = position == nil ? number : number + 1
+      let partial = position.map { $0.page < steamPageCount || extraMatches == 0 } ?? false
+      if number == cache.filledPages.count { cache.authorTotals = (count, pages, partial) }
+      return WorkshopPage(items: items, page: number, totalPages: pages, totalCount: count, title: title)
+    }
     guard let next = position else {
       // A page cut short by the read limit holds fewer than 30, so count what each one showed.
-      let before = (1..<number).reduce(0) { $0 + (cache.pageCounts[$1] ?? Self.pageSize) }
+      let before = (1..<number).reduce(0) { $0 + (cache.filledPages[$1]?.count ?? Self.pageSize) }
       return WorkshopPage(items: items, page: number, totalPages: number, totalCount: before + items.count)
     }
-    if cache.pageStarts[number + 1] == nil { cache.pageStarts[number + 1] = next }
     let steamPagesPerPage = max(1, next.progress / Double(number))
     let remaining = Int(((Double(steamPageCount) - next.progress) / steamPagesPerPage).rounded())
     return WorkshopPage(
@@ -1455,7 +1490,7 @@ final class WorkshopStore {
     return SteamPosition(page: min(page, last), offset: 0)
   }
 
-  /// Starts, or joins, the fetch of one screened Steam page of collections for the cache that
+  /// Starts, or joins, the fetch of one screened Steam page for the cache that
   /// asks, `cacheID`. A cache that was replaced gets nothing, so its query never reaches the new one.
   private func fetchScreenedPage(_ number: Int, query: WorkshopQuery, cacheID: UUID) -> Task<WorkshopPage, Error> {
     guard cacheID == self.cacheID else { return Task { throw CancellationError() } }
@@ -1478,9 +1513,10 @@ final class WorkshopStore {
   private func publish(_ result: WorkshopPage, for request: WorkshopRequest, cacheID: UUID) {
     var seen = Set<String>()
     items = result.items.filter { seen.insert($0.id).inserted }
-    totalCount = result.totalCount
-    totalPages = min(Self.maxPages, max(1, result.totalPages))
-    reachableCount = min(result.totalCount, totalPages * Self.pageSize)
+    totalCount = cache.authorTotals?.count ?? result.totalCount
+    hasPartialResults = cache.authorTotals?.partial ?? false
+    totalPages = min(Self.maxPages, max(1, cache.authorTotals?.pages ?? result.totalPages))
+    reachableCount = min(totalCount, totalPages * Self.pageSize)
     page = min(totalPages, request.page)
     hasLoaded = true
     isDegraded = result.isDegraded
@@ -1488,7 +1524,7 @@ final class WorkshopStore {
     sourceTitle = result.title
     failedRequest = nil
     // A failed prefetch is simply retried as an ordinary load when the user gets there.
-    if prefetchesNextPage, page < totalPages, cache.steamPages[page + 1] == nil {
+    if prefetchesNextPage, !request.query.searchesAuthor, page < totalPages, cache.steamPages[page + 1] == nil {
       _ = fetchSteamPage(WorkshopRequest(query: request.query, page: page + 1), cacheID: cacheID)
     }
   }
@@ -1594,8 +1630,16 @@ private struct PageCache {
   /// Steam's page number, and where each panel page starts.
   var screenedPages: [Int: WorkshopPage] = [:]
   var pageStarts: [Int: SteamPosition] = [1: .start]
-  /// How many collections each filled panel page showed, for the count once the last is reached.
-  var pageCounts: [Int: Int] = [:]
+  /// Match count and first visible Steam page, which can be later than the start of the scan.
+  var filledPages: [Int: (count: Int, firstSteamPage: Int)] = [:]
+  var authorTotals: (count: Int, pages: Int, partial: Bool)?
+
+  func profilePages(for next: WorkshopQuery) -> [Int: WorkshopPage] {
+    guard next.source.isAuthor, let query, next.source == query.source, next.text != query.text,
+      next.tags == query.tags, next.excludedTags == query.excludedTags
+    else { return [:] }
+    return query.searchesAuthor ? screenedPages : steamPages
+  }
 
   /// Lets go of the pages read, keeping the query and where each panel page starts.
   mutating func dropPages() {

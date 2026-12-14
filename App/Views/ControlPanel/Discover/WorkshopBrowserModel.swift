@@ -5,10 +5,10 @@ import Observation
 /// The Steam Workshop page's own state and what its controls do: the search draft, the filters, the
 /// paging field, the popover, and the debounce that decides when typing becomes a search.
 ///
-/// Steam does the searching, sorting and filtering, and `WorkshopStore` keeps what was last asked
+/// `WorkshopStore` searches an author's own pages locally and keeps what was last asked
 /// for, so a reopened panel shows it again. What lives here is the *draft*: what the controls hold
 /// before a search commits it. It is seeded from the store when the model is made, and again only
-/// by Back, which brings a list back with the search it was shown with, so a result arriving cannot
+/// when crossing into or out of an author or going Back, so a result arriving cannot
 /// overwrite what the person is typing. Only a search commits it; typing alone does not search
 /// except by the rules of `WorkshopSearchTrigger`.
 ///
@@ -109,12 +109,22 @@ final class WorkshopBrowserModel {
     text = new
     pendingSearch?.cancel()
     pendingSearch = nil
+    if controller.workshop.source.isAuthor {
+      searchAfterPause()
+      return
+    }
     let pasted = WorkshopSearchTrigger.isPasteOrDrop(from: old, to: new)
     switch WorkshopSearchTrigger.classify(new, isPasteOrDrop: pasted) {
     case .now: search()
     case .afterPause: searchAfterPause()
     case .onReturn: break
     }
+  }
+
+  func resetSearchText() {
+    pendingSearch?.cancel()
+    pendingSearch = nil
+    text = controller.workshop.searchText
   }
 
   private func searchAfterPause() {
@@ -131,13 +141,16 @@ final class WorkshopBrowserModel {
   func search() -> Task<Void, Never> {
     pendingSearch?.cancel()
     pendingSearch = nil
+    let author = controller.workshop.source.authorID
+    if author != nil, text != controller.workshop.searchText { scrollToTop() }
     let text = text
     let sort = sort
     let tags = filters.tags
     let excluded = filters.excludedTags
     return controller.launch(
-      PanelActionCoordinator.key("workshopSearch"), policy: .latestWins
+      PanelActionCoordinator.key("workshopSearch", id: author), policy: .latestWins
     ) { [controller] in
+      guard controller.workshop.source.authorID == author else { return }
       try await controller.searchWorkshop(
         text: text, sort: sort, tags: tags, excludedTags: excluded)
     }
@@ -155,6 +168,7 @@ final class WorkshopBrowserModel {
     let original = translation.original
     return controller.launch(PanelActionCoordinator.key("workshopSearch"), policy: .latestWins) {
       [controller] in
+      guard controller.workshop.source.usesSteamSearch else { return }
       try await controller.searchWorkshopAsTyped(original)
     }
   }
@@ -355,7 +369,6 @@ final class WorkshopBrowserModel {
       let offset = try await controller.workshopGoBack()
       guard let self else { return }
       let workshop = controller.workshop
-      text = workshop.searchText
       sort = workshop.sort
       filters = WorkshopFilterDraft(
         tags: workshop.tags, excludedTags: workshop.excludedTags,

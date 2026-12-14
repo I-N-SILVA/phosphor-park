@@ -91,6 +91,8 @@ struct WorkshopSummaryLine: View {
       Text("Steam changed its Workshop page, so this list may be incomplete.")
     case .results(let count):
       Text("\(count) results")
+    case .atLeast(let count):
+      Text("At least \(count) results")
     case .idle:
       Text("Steam Workshop")
     }

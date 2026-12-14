@@ -13,13 +13,14 @@ sign-in](#signing-in-with-a-qr-code), which downloads without SteamCMD.
 ## Discover
 
 The **Steam Workshop** page (Discover) searches the Workshop and pages through results with
-previous/next buttons or by typing a page number and pressing Return. A page is
-exactly one Steam page of 30 tiles, and the panel never offers more than 1,000
+previous/next buttons or by typing a page number and pressing Return. A page normally
+corresponds to one Steam page of 30 tiles, and the panel never offers more than 1,000
 pages (`WorkshopStore.maxPages`): the page number, the jump field and the
 controller's `showWorkshopPage` all clamp to that limit. Steam's public browse page
 clamps every query to 1,000 pages of 30 items, so at most 30,000 results are
 reachable per query (`WorkshopBrowseState.reachableCount`). Fetched pages are cached per query, so paging back never touches the
-network; a new search always starts a fresh cache. Nothing about a page depends
+network. A new search starts a fresh result cache; [author searches](#authors)
+can reuse the underlying profile pages. Nothing about a page depends
 on the window: resizing only reflows the tiles and never re-fetches or re-cuts a
 page (grid rules: [control panel](control-panel.md#layout)).
 
@@ -91,8 +92,8 @@ ordinary tile instead of sending the text to Steam as search words
 (`WorkshopLink.itemID(in:)`). Links are parsed as URLs, never by a pattern over free
 text, and ids are validated like any other (digits only, above zero); a short number
 such as a year, or a sentence that merely holds an id or a link, is still a search.
-Only the wallpapers list does this: collections, authors and subscriptions read the
-text as words.
+Only the Wallpapers list looks up an item directly. Collections and author
+searches read the text as words.
 
 The lookup answers from Steam's public details endpoint, the one that already supplies
 every other source's tiles, so the download ring, inspector, Installed mark and update
@@ -265,8 +266,8 @@ A segmented control leading Discover's header chooses what it lists: **Wallpaper
 (the browse page above), **Collections**, **Your subscriptions** or **Your favorites**. In the narrowest
 column it becomes one menu; the arrow keys move between the segments, and Space or
 Return chooses one. An author's wallpapers and a
-collection's items are opened from a tile instead: no segment is current, and the
-search field gives way to a back button and what is on show. Back returns to the
+collection's items are opened from a tile instead: no segment is current, and a
+back button appears beside the name of the author or collection. Back returns to the
 list they were opened from as it was left (`WorkshopStore.open`, `back` and
 `sourceHistory`): its tiles, page, search, sort and filters, the selected tile and the
 grid's scroll position come back at once, from the pages it read before, without
@@ -283,9 +284,9 @@ empties the grid rather than leaving the list it was to replace on show under it
 segment, where Next would page that other list; its error offers **Try again** for the
 list that failed.
 
-Only Wallpapers and Collections are searched and sorted by Steam; the others come
-in their own order, so the panel hides the search field and the sort menu for
-them; Your favorites has an order menu of its own ([favorites](#favorites)). The filters apply everywhere: Steam applies them to the two lists,
+Steam searches and sorts Wallpapers and Collections. An [author's wallpapers](#authors)
+can be searched locally in their original order. The other lists have no search field;
+Your favorites has an order menu of its own ([favorites](#favorites)). The filters apply everywhere: Steam applies them to the two lists,
 and `WorkshopService.matching` applies the same rules to the other sources'
 pages, which can therefore show fewer than 30 tiles, or none while Steam's count
 says more exist; such a page says the filters hide everything on it and offers
@@ -353,6 +354,20 @@ Workshop wallpaper's **More actions** menu offers **More by this author** too: t
 library keeps no author, so unless Discover still holds the item, its details are read
 from the public details endpoint first, and Discover then opens on the author's list
 with Back returning to the list it showed as it was left, its grid where it was.
+
+The search field starts empty for each author. Type to search after a pause, or
+press Return to search immediately. Each word must occur in the wallpaper's title
+or tags, ignoring case and accents. The words are matched as typed, without
+translation or direct link/ID lookup. Clearing the field returns to the author's
+first page; choosing a tab brings back the Workshop search, not the author's query.
+
+Steam's profile page ignores `searchtext`, so Discover filters the author's pages
+locally after the sidebar filters. `WorkshopStore.filledPage` gathers up to 30
+matches in profile order, reading at most ten Steam pages per results page.
+**Next page** continues from the exact stopping point. An empty batch offers
+**Continue searching** if there are more pages. Discover does not prefetch another
+batch. Positive counts say **At least** until the last profile page is checked.
+Editing the words reuses pages read for the same author and filters; Refresh reads them afresh.
 
 ### Subscriptions
 

@@ -26,10 +26,11 @@ extension PanelController {
     let source = WorkshopSourceState(
       source: shown, name: named ?? shown.name, canGoBack: !workshop.sourceHistory.isEmpty)
     let summary = WorkshopSummary.make(
-      source: shown, isLoading: workshop.isLoading || searchTranslation.isTranslating,
+      source: shown, isLoading: workshop.isLoading || isTranslatingWorkshopSearch,
       isSignedIn: workshop.steamWebSession != nil,
       hasLoaded: workshop.hasLoaded, totalCount: workshop.totalCount,
-      isLookup: workshop.committedQuery?.itemID != nil, isDegraded: workshop.isDegraded)
+      isLookup: workshop.committedQuery?.itemID != nil, isDegraded: workshop.isDegraded,
+      hasPartialResults: workshop.hasPartialResults)
     return source.titleSubtitle(summary: summary)
   }
 
