@@ -840,7 +840,8 @@ saved as `WallpaperMachine.statusItemClick`, kept by a [backup](backup-restore.m
 all settings** returns it to the panel.
 Opening the panel does not bring the app forward. Its contents settle in from the menu bar
 with a short spring while the system opens the popover. Reduce Motion turns both animations
-off. The buttons that open a window or quit close the panel first.
+off. If the menu bar hides itself, the panel stays where the icon was clicked instead
+of following the icon off screen. The buttons that open a window or quit close the panel first.
 
 The panel is about one display at a time. With two displays that can show their own wallpaper
 (the menu's displays, in its order) it starts with a segmented picker of their names, the

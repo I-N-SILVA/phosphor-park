@@ -293,6 +293,30 @@ final class StatusPanelControllerTests: PanelTestCase {
     XCTAssertTrue(emptySource.performed.isEmpty)
   }
 
+  func testPopoverKeepsTheClickedIconPositionWhenTheMenuBarRetracts() throws {
+    let screen = NSRect(x: 0, y: 0, width: 1470, height: 956)
+    let icon = NSRect(x: 1150, y: 923, width: 26, height: 26)
+    let click = NSPoint(x: 1157, y: 937)
+    let fixed = try XCTUnwrap(StatusPanelPopover.fixedAnchor(
+      button: icon, click: click, screen: screen, barHeight: 37, autoHides: true))
+    XCTAssertEqual(fixed.midX, icon.midX)
+    XCTAssertLessThanOrEqual(fixed.maxY, screen.maxY - 37)
+    XCTAssertTrue(screen.contains(fixed))
+    XCTAssertNil(StatusPanelPopover.fixedAnchor(
+      button: icon, click: click, screen: screen, barHeight: 37, autoHides: false))
+  }
+
+  func testPopoverUsesTheClickedDisplayWhenTheButtonHasAlreadyMovedAway() throws {
+    let screen = NSRect(x: -1920, y: -120, width: 1920, height: 1080)
+    let click = NSPoint(x: -221, y: 945)
+    let fixed = try XCTUnwrap(StatusPanelPopover.fixedAnchor(
+      button: NSRect(x: 0, y: 960, width: 24, height: 24), click: click, screen: screen,
+      barHeight: 24, autoHides: false))
+    XCTAssertEqual(fixed.midX, click.x)
+    XCTAssertTrue(screen.contains(fixed))
+    XCTAssertLessThanOrEqual(fixed.maxY, screen.maxY - 24)
+  }
+
   func testPopoverMaxContentHeightUsesScreenVisibleFrameWithFloorAndFallback() {
     XCTAssertEqual(
       StatusPanelPopover.maxContentHeight(for: nil), StatusPanelPopover.defaultMaxHeight)

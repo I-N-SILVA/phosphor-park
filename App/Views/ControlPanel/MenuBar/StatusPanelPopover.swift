@@ -17,6 +17,7 @@ final class StatusPanelPopover: NSObject, NSPopoverDelegate {
   private let reduceMotion: @MainActor () -> Bool
   private let makePopover: @MainActor () -> NSPopover
   private var popover: NSPopover?
+  private var anchorWindow: NSPanel?
   private var displayOptionsChanges: AnyCancellable?
   private(set) var controller: StatusPanelController?
   private var lastDisplayID: String?
@@ -53,6 +54,45 @@ final class StatusPanelPopover: NSObject, NSPopoverDelegate {
     return max(minimumMaxHeight, (visibleFrame.height - verticalMargin).rounded(.down))
   }
 
+  nonisolated static func fixedAnchor(
+    button: NSRect, click: NSPoint, screen: NSRect, barHeight: CGFloat, autoHides: Bool
+  ) -> NSRect? {
+    let hit = button.contains(click)
+    guard autoHides || !hit else { return nil }
+    let x = min(max(hit ? button.midX : click.x, screen.minX + 1), screen.maxX - 1)
+    return NSRect(x: x - 1, y: screen.maxY - barHeight - 1, width: 2, height: 1)
+  }
+
+  private func positioningView(for button: NSView) -> NSView {
+    guard let window = button.window, NSApp.currentEvent?.type == .leftMouseUp else { return button }
+    let click = NSEvent.mouseLocation
+    guard let screen = NSScreen.screens.first(where: { NSMouseInRect(click, $0.frame, false) }) else { return button }
+    let inset = screen.frame.maxY - screen.visibleFrame.maxY
+    guard let frame = Self.fixedAnchor(
+      button: window.convertToScreen(button.convert(button.bounds, to: nil)), click: click, screen: screen.frame,
+      barHeight: max(inset, screen.safeAreaInsets.top, NSStatusBar.system.thickness),
+      autoHides: inset <= 1 || NSApp.currentSystemPresentationOptions.contains(.autoHideMenuBar)
+    ) else { return button }
+
+    let anchor = NSPanel(
+      contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+    guard let view = anchor.contentView else { return button }
+    anchor.backgroundColor = .clear
+    anchor.isOpaque = false
+    anchor.hasShadow = false
+    anchor.ignoresMouseEvents = true
+    anchor.hidesOnDeactivate = false
+    anchor.isExcludedFromWindowsMenu = true
+    anchor.isRestorable = false
+    anchor.setAccessibilityElement(false)
+    anchor.level = .statusBar
+    anchor.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+    anchor.animationBehavior = .none
+    anchor.orderFrontRegardless()
+    anchorWindow = anchor
+    return view
+  }
+
   var isShown: Bool { popover?.isShown ?? false }
 
   /// Opens the panel under `button`, or closes it when it is open. Returns whether it opened.
@@ -74,12 +114,17 @@ final class StatusPanelPopover: NSObject, NSPopoverDelegate {
 
   private func show(from button: NSView) -> Bool {
     guard let source, popover == nil else { return false }
-    let screen = button.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+    let anchor = positioningView(for: button)
+    let screen = anchor.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
     let controller = StatusPanelController(
       source: source, display: lastDisplayID, previousStrip: lastStrip,
       coverDisplayScale: screen?.backingScaleFactor ?? 2,
       dismiss: { [weak self] in self?.close() })
-    let maxHeight = Self.maxContentHeight(for: screen?.visibleFrame)
+    var available = screen?.visibleFrame
+    if let anchorWindow, let visible = available {
+      available?.size.height = min(visible.maxY, anchorWindow.frame.minY) - visible.minY
+    }
+    let maxHeight = Self.maxContentHeight(for: available)
     let hosting = NSHostingController(
       rootView: StatusPanelRoot(controller: controller, maxHeight: maxHeight))
     hosting.sizingOptions = [.preferredContentSize]
@@ -91,7 +136,11 @@ final class StatusPanelPopover: NSObject, NSPopoverDelegate {
     self.controller = controller
     self.popover = popover
     controller.start()
-    popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
+    if anchorWindow != nil && !popover.isShown {
+      tearDown()
+      return false
+    }
     return true
   }
 
@@ -126,6 +175,10 @@ final class StatusPanelPopover: NSObject, NSPopoverDelegate {
   }
 
   func popoverDidClose(_ notification: Notification) {
+    tearDown()
+  }
+
+  private func tearDown() {
     displayOptionsChanges = nil
     if let controller {
       lastDisplayID = controller.displayID
@@ -136,5 +189,7 @@ final class StatusPanelPopover: NSObject, NSPopoverDelegate {
     popover?.contentViewController = nil
     popover?.delegate = nil
     popover = nil
+    anchorWindow?.orderOut(nil)
+    anchorWindow = nil
   }
 }
