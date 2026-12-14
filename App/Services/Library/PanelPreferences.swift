@@ -65,9 +65,9 @@ enum PanelPreferences {
     NotificationCenter.default.post(name: previewModeDidChangeNotification, object: nil)
   }
 
-  /// On unless turned off, so the wallpaper carousel's focused card plays its animated preview.
   static func playsCarouselAnimatedPreviews(in defaults: UserDefaults = ClientPreferences.defaults) -> Bool {
-    defaults.object(forKey: carouselAnimatedPreviewsKey) as? Bool ?? true
+    if let choice = defaults.object(forKey: carouselAnimatedPreviewsKey) as? Bool { return choice }
+    return defaults.string(forKey: WallpaperStillBaker.consentKey) != WallpaperStillBaker.Consent.allowed.rawValue
   }
 
   /// Passing nil restores the default without keeping an explicit choice in backups.

@@ -412,6 +412,44 @@ final class WallpaperCarouselControllerTests: PanelTestCase {
 
   // MARK: Pictures
 
+  func testSharperPreviewsReplaceThePlayingGIFUnlessAnimationWasExplicitlyChosen() async throws {
+    let images = try library(with: ["w1"], width: 32, height: 32)
+    let file = try XCTUnwrap(images.files["w1"]).deletingPathExtension().appendingPathExtension("gif")
+    let gif = try PanelTestCase.gif(frames: 3, brightness: 0.3)
+    try gif.write(to: file)
+    let source = Source(Self.input(1, shown: "w1", previews: ["w1": file]))
+    let defaults = try TemporaryDefaults.make(for: self).defaults
+    func open() -> WallpaperCarouselController {
+      let carousel = WallpaperCarouselController(
+        source: source, display: "primary", images: images.pipeline, center: NotificationCenter(),
+        settle: .zero, defaults: defaults)
+      addTeardownBlock { @MainActor in carousel.stop() }
+      carousel.setSharpPixels(1200)
+      carousel.setAnimationsEnabled(true)
+      carousel.start()
+      return carousel
+    }
+
+    let carousel = open()
+    try await waitUntil("the preview starts") { carousel.animationData == gif }
+    defaults.set(WallpaperStillBaker.Consent.allowed.rawValue, forKey: WallpaperStillBaker.consentKey)
+    let kept = try still(of: "w1", width: 1600, height: 900)
+    source.input.library[0].still = kept
+    try await waitUntil("the rendered still takes the focus") { carousel.sharp?.wallpaperID == "w1" }
+    XCTAssertNil(carousel.animationData)
+    XCTAssertEqual(carousel.sharp?.source, .wallpaperStill(file: kept.file, stamp: kept.stamp))
+    carousel.stop()
+
+    let reopened = open()
+    try await waitUntil("the saved rendering choice still wins") { reopened.sharp != nil }
+    XCTAssertNil(reopened.animationData)
+    reopened.stop()
+
+    PanelPreferences.setCarouselAnimatedPreviews(true, in: defaults)
+    let animated = open()
+    try await waitUntil("the explicit animation preference wins") { animated.animationData == gif }
+  }
+
   func testOnlyTheSettledFocusKeepsAnAnimationEvenWhenItHasASharpStill() async throws {
     let images = try library(with: ["w1", "w2", "w3"], width: 32, height: 32)
     var files = images.files

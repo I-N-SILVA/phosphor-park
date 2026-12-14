@@ -99,9 +99,7 @@ final class WallpaperCarouselController {
     let revision: UInt64
   }
   @ObservationIgnored private var animationsEnabled = false
-  /// Settings › General › Play animated previews in the wallpaper carousel, read as the overlay
-  /// opens. Off, the focused card keeps the sharpest still there is of its wallpaper.
-  @ObservationIgnored private let playsAnimatedPreviews: Bool
+  @ObservationIgnored private var playsAnimatedPreviews = true
   @ObservationIgnored private var animationTarget: AnimationTarget?
   @ObservationIgnored private var animationTask: Task<Void, Never>?
   /// The videos a still was asked for in this opening, so each is asked for once.
@@ -127,7 +125,6 @@ final class WallpaperCarouselController {
     self.center = center
     self.settle = settle
     self.defaults = defaults
-    playsAnimatedPreviews = defaults.map { PanelPreferences.playsCarouselAnimatedPreviews(in: $0) } ?? true
     browsing = defaults?.data(forKey: PanelPreferences.carouselBrowsingKey)
       .flatMap { try? JSONDecoder().decode(Model.Browsing.self, from: $0) } ?? .init()
     dismissOverlay = dismiss
@@ -185,6 +182,9 @@ final class WallpaperCarouselController {
       }
     }
     self.input = input
+    if let defaults {
+      playsAnimatedPreviews = PanelPreferences.playsCarouselAnimatedPreviews(in: defaults)
+    }
     // A display that was unplugged, disabled or set to mirror another has nothing to switch.
     guard input.isAvailable else {
       dismiss()

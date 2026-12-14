@@ -97,10 +97,12 @@ to animate a card.
 
 That animation is the preview file itself, usually a small GIF, so it looks blurry at the
 focused card's size even when the card has a sharp still. **Settings → General → Play animated
-previews in the wallpaper carousel** (on by default, stored as
+previews in the wallpaper carousel** (stored as
 `WallpaperMachine.carouselAnimatedPreviews`, kept by a [backup](backup-restore.md) and cleared
 by Reset all settings) turns it off: the focused card then loads no animation and keeps the
-best still there is, chosen as below. The carousel reads the switch each time it opens.
+best still there is, chosen as below. Until you set this switch yourself, animations are on
+unless you have enabled **Render sharper previews in the background**. Accepting the offer in
+the carousel switches to stills straight away. An explicit animation choice takes precedence.
 
 A Workshop preview is limited to 1 MB, so most are 256 px GIFs, which the focused card would
 stretch several times over. For a still, each card draws the best picture available:
