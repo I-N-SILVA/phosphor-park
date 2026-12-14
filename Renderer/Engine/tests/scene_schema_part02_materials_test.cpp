@@ -30,6 +30,56 @@ Json OneModelScene(const Json& model_extra = Json::object(), const Json& general
     return PerspectiveScene(Json::array({ model }), general_patch);
 }
 
+TEST(ModelMaterial, LegacyUserShaderValuesFollowProjectPropertiesByMaterialAlias)
+{
+    FileMap files = LeafAssets();
+    files["/shaders/genericimage.frag"] = R"(
+uniform vec3 g_Tint; // {"material":"tint","default":"1 1 1"}
+uniform float g_Amount; // {"material":"amount","default":1.0}
+void main() { gl_FragColor = vec4(g_Tint * g_Amount, 1.0); }
+)";
+    files["/mat/head.json"] = LeafMaterialText({
+        { "textures", Json::array() },
+        { "usershadervalues", { { "palette", "tint" }, { "strength", "amount" } } },
+    });
+    files["/mat/eyes.json"] = LeafMaterialText({
+        { "textures", Json::array() },
+        { "usershadervalues", { { "palette", "tint" }, { "missing", "amount" }, { "bad", 1 } } },
+        { "constantshadervalues", { { "tint", { { "user", "accent" }, { "value", "0 0 0" } } } } },
+    });
+    ParseRig rig(files);
+    rig.properties() = { { "palette", RuntimeScalarValue::String("0.25 0.5 1") },
+                         { "strength", RuntimeScalarValue::Float(0.75f) },
+                         { "accent", RuntimeScalarValue::String("0 1 0") } };
+    auto scene = rig.Parse(OneModelScene({}, { { "bloom", false } }), { .live = true });
+    ASSERT_NE(scene, nullptr);
+    auto* model = FindRootChild(*scene, "planet");
+    ASSERT_NE(model, nullptr);
+    ASSERT_NE(model->Mesh(), nullptr);
+    const auto& slots = model->Mesh()->MaterialSlots();
+    ASSERT_EQ(slots.size(), 2u);
+    const auto& head = slots[0]->customShader.constValues;
+    const auto& eyes = slots[1]->customShader.constValues;
+    ASSERT_TRUE(head.contains("g_Tint"));
+    ASSERT_EQ(head.at("g_Tint").size(), 3u);
+    EXPECT_EQ(head.at("g_Tint")[0], 0.25f);
+    EXPECT_EQ(head.at("g_Tint")[2], 1.0f);
+    EXPECT_EQ(head.at("g_Amount")[0], 0.75f);
+    EXPECT_EQ(eyes.at("g_Tint")[0], 0.0f);
+    EXPECT_EQ(eyes.at("g_Tint")[1], 1.0f);
+    EXPECT_FALSE(eyes.contains("g_Amount"));
+    ASSERT_NE(slots[1]->customShader.shader, nullptr);
+    EXPECT_EQ(slots[1]->customShader.shader->default_uniforms.at("g_Amount")[0], 1.0f);
+
+    scene->runtime->ApplyProjectPropertyOverride({ { "palette", RuntimeScalarValue::String("1 0 0") },
+                                                   { "missing", RuntimeScalarValue::Float(0.5f) } });
+    scene->runtime->Tick(0);
+    EXPECT_EQ(head.at("g_Tint")[0], 1.0f);
+    EXPECT_EQ(head.at("g_Tint")[2], 0.0f);
+    EXPECT_EQ(eyes.at("g_Tint")[1], 1.0f);
+    EXPECT_EQ(eyes.at("g_Amount")[0], 0.5f);
+}
+
 // ---- distance fog --------------------------------------------------------------------------
 
 // A material whose fragment shader only sees the distance-fog uniform in a build with `FOG` on.

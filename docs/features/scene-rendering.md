@@ -136,6 +136,12 @@ Shared effect targets that span multiple sorted objects keep bounded storage for
 possible overlap, and ordered dependencies can require additional render batches.
 Per-object temporary targets still share images when their lifetimes permit it.
 
+The model reader accepts `MDLV0004` alongside versions 13–23. Version 4 uses the
+file header's vertex layout for every mesh. Older material passes can also map a
+project property to a shader parameter with `usershadervalues` (property name →
+material alias). These bindings follow property edits just like the `user` field
+of `constantshadervalues`; explicit bindings, scripts and animations take priority.
+
 A model material that samples `_rt_Reflection` requests a planar scene picture before
 the ordinary scene is drawn. It uses the active camera reflected across world
 `y = 0`; objects on either side of that plane remain eligible. Images, models,

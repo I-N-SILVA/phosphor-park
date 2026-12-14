@@ -1,4 +1,4 @@
-// Mesh records of .mdl models (versions 13 to 23) and the geometry generated from them.
+// Mesh records of .mdl models (versions 4 and 13 to 23) and the geometry generated from them.
 #include <gtest/gtest.h>
 
 #include "mdl_fixtures.hpp"
@@ -35,6 +35,29 @@ MeshSpec maskedMesh(std::vector<PartSpec> parts, std::vector<MaskSpec> masks) {
 // ---------------------------------------------------------------------------------------------
 // Mesh records
 // ---------------------------------------------------------------------------------------------
+
+TEST(MdlMesh, VersionFourUsesTheFileLayoutForEveryMesh) {
+    for (uint32_t layout : { kPosition | kUv, kPosition | kNormal | kUv }) {
+        SCOPED_TRACE(layout);
+        MeshSpec first;
+        first.flag = layout;
+        MeshSpec second = first;
+        second.material = "materials/ring.json";
+        const auto file = mdlFile(4, { first, second });
+        const auto p = parse(file);
+        ASSERT_TRUE(p.ok);
+        EXPECT_EQ(p.mdl.mdlv, 4);
+        ASSERT_EQ(p.mdl.meshes.size(), 2u);
+        EXPECT_EQ(p.mesh(1).mat_json_file, second.material);
+        for (const auto& mesh : p.mdl.meshes) {
+            EXPECT_EQ(mesh.positions, (std::vector<F3> { stdPosition(0), stdPosition(1), stdPosition(2) }));
+            EXPECT_EQ(mesh.normals.size(), (layout & kNormal) ? 3u : 0u);
+            EXPECT_EQ(uvOf(mesh), (std::vector<F2> { stdUv(0), stdUv(1), stdUv(2) }));
+            EXPECT_EQ(mesh.indices, (std::vector<std::array<uint32_t, 3>> { { 0, 2, 1 } }));
+        }
+        EXPECT_FALSE(parse(file.without(1)).ok);
+    }
+}
 
 TEST(MdlMesh, SeveralMeshesAndPartsSectionsParseAheadOfTheSkeleton) {
     const auto p = parse(twoMeshFile());

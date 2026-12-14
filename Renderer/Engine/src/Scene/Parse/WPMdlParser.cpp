@@ -142,8 +142,9 @@ static_assert(std::endian::native == std::endian::little, "mdl files are little-
 // Sanity caps. They sit well above anything a real file needs (a file holds up
 // to 64 meshes; the biggest known mesh has 3,144,456 vertices and 2,137,728
 // triangles) and are always applied together with the bytes actually present.
-constexpr uint32_t kMinVersion        = 13;
-constexpr uint32_t kMaxVersion        = 23;
+constexpr int      kLegacyVersion     = 4;
+constexpr int      kMinModernVersion  = 13;
+constexpr int      kMaxVersion        = 23;
 constexpr uint64_t kMaxVertices       = 1ull << 25;
 constexpr uint64_t kMaxTriangles      = 1ull << 24;
 constexpr uint64_t kMaxParts          = 1ull << 20;
@@ -1203,7 +1204,7 @@ bool ParseModel(const std::vector<uint8_t>& file, const char* path, WPMdl& mdl) 
             LOG_ERROR("model %s is not an MDL file (bad MDLV stamp)", path);
             return false;
         }
-        if (version < static_cast<int>(kMinVersion) || version > static_cast<int>(kMaxVersion)) {
+        if (version != kLegacyVersion && (version < kMinModernVersion || version > kMaxVersion)) {
             LOG_ERROR("model %s has the unsupported MDL version %d", path, version);
             return false;
         }

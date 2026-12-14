@@ -160,6 +160,17 @@ void ReadPassShape(const nlohmann::json& json, Target& target) {
     if (const auto found = json.find("constantshadervalues"); found != json.end()) {
         target.constantshadervalues = ReadConstants(*found);
     }
+    if (const auto users = json.find("usershadervalues"); users != json.end() && users->is_object()) {
+        for (const auto& [property, alias] : users->items()) {
+            if (property.empty() || ! alias.is_string()) continue;
+            const auto& name = alias.get_ref<const std::string&>();
+            if (name.empty()) continue;
+            auto& constant = target.constantshadervalues[name];
+            if (constant.user.empty() && constant.script.empty() && ! constant.animation.is_object()) {
+                constant.user = property;
+            }
+        }
+    }
 }
 
 template<typename Target>

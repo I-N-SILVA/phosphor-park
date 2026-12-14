@@ -2495,6 +2495,17 @@ void SceneRuntimeContext::SyncMaterialConstant(MaterialConstantBinding& binding)
     }
 }
 
+void SceneRuntimeContext::RegisterMaterialProperty(std::weak_ptr<SceneMaterial> material,
+                                                    std::string name, std::string_view property) {
+    const auto write = [material, name = std::move(name)](const DynamicValue& value) {
+        if (auto target = material.lock()) target->customShader.constValues[name] = ConstantFromValue(value);
+    };
+    auto* live = FindPropertyValue(property);
+    if (live != nullptr) write(*live);
+    else live = FollowProperty(property, DynamicValue {});
+    if (live != nullptr) m_listener_ends.push_back(live->listen(write));
+}
+
 void SceneRuntimeContext::RegisterMaterialConstant(
     std::shared_ptr<SceneMaterial> material, std::string name,
     std::unique_ptr<DynamicValue> value,

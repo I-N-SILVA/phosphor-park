@@ -518,6 +518,8 @@ public:
     void RegisterMaterialConstant(std::shared_ptr<SceneMaterial> material, std::string name,
                                   std::unique_ptr<DynamicValue> value,
                                   std::shared_ptr<const MaterialConstantAnimation> animation = {});
+    void RegisterMaterialProperty(std::weak_ptr<SceneMaterial> material, std::string name,
+                                  std::string_view property);
     void RegisterSceneClearColor(std::unique_ptr<DynamicValue> value);
     void RegisterSceneGeneral(const wpscene::WPSceneGeneral& general);
     void RegisterSceneForceSettings(const wpscene::WPSceneGeneral& general);

@@ -1473,6 +1473,11 @@ void RegisterDrivenMaterialConstants(ParseContext& context, const std::shared_pt
         const auto setting = MaterialConstantSettingJson(*entry.constant);
         if (HasDynamicSetting(setting)) {
             const auto lanes = entry.constant->value.size();
+            if (lanes == 0 && ! entry.constant->user.empty() && ! setting.contains("script") &&
+                ! entry.constant->user_condition) {
+                runtime->RegisterMaterialProperty(material, entry.uniform, entry.constant->user);
+                continue;
+            }
             std::shared_ptr<ScalarAnimationPlayback> own_clock;
             if (setting.contains("script")) {
                 if (const auto source = keyed.find(entry.key); source != keyed.end()) {
