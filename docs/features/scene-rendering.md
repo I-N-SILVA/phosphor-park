@@ -2753,6 +2753,20 @@ limit, and loose images, videos, sprite atlases, multi-slot images and unknown
 encoded containers keep their original loading behavior. It is a texture-residency
 reduction, not a fixed ceiling on total process memory.
 
+Native Metal keeps all authored mip levels by default. For measurements,
+`WALLPAPER_MACHINE_TRIM_2D_MIPMAPS=1` estimates the footprint of static orthographic
+cards at **Display** resolution. It retains both levels used for linear filtering
+at fractional scales. A custom shader can sample a smaller region or choose its
+own LOD, so this experimental estimate can change the image.
+
+When **Compress scene textures (ASTC)** (`experimental.scene_texture_compression` in
+`config.toml`, off by default) is enabled on Apple Silicon (`MTLGPUFamilyApple2`),
+plain uncompressed RGBA8 color textures at least `256×256` (`>= 512×512` area,
+excluding normal/mask/flow/lookup/LUT/height/light/bump/roughness/metallic/emissive
+maps) encode via ImageIO at quality `1.0` to hardware `ASTC 4×4` (4× texture memory
+reduction, 8 bpp) and cache encoded levels under `<archive_root>/astc4x4-v2`.
+`WALLPAPER_MACHINE_ASTC_TEXTURES=1` or `=0` overrides the setting for measurements.
+
 When **Native Metal** draws one scene on several displays, each display reads and
 decodes the scene's pictures itself but uploads none that another display already
 holds: displays keeping the same mip levels of a picture (and the same sheet of a

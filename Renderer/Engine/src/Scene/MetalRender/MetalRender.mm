@@ -3,7 +3,6 @@
 #include "Runtime/RuntimeImageSource.hpp"
 #include "Runtime/SceneRuntimeContext.hpp"
 
-#import <CoreGraphics/CoreGraphics.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 
@@ -12,6 +11,7 @@
 #include "MetalImageLevels.hpp"
 #include "MetalPosterCapture.hpp"
 #include "MetalSharedImages.hpp"
+#include "MetalTextureOptimize.hpp"
 #include "MetalTransientHeap.hpp"
 #include "MetalUpscaler.hpp"
 #include "MetalVideoTextures.hpp"
@@ -2517,6 +2517,8 @@ struct MetalRender::Impl
     /// at a frame boundary, before anything is imported, because the demand is
     /// what decides whether a conversion is encoded at all.
     bool                       video_planes_applied { false };
+    /// The scene texture compression setting the currently imported static images used.
+    bool                       texture_compression_applied { false };
     /// Per prepared pass, whether it draws with its plane variant this frame.
     /// Filled after the frame's import, because it depends on the format the
     /// decoder actually produced.
@@ -3133,6 +3135,15 @@ struct MetalRender::Impl
     void refreshLightCookie(Scene& scene);
     id<MTLTexture> resolveTexture(Scene& scene, const std::string& key,
                                   id<MTLSamplerState>* sampler_out, int image_slot = -1);
+    id<MTLTexture> importStaticImage(Scene& scene, const std::string& key,
+                                     id<MTLSamplerState>* sampler_out, int image_slot);
+    using StaticSlots = std::vector<id<MTLTexture>>;
+    StaticSlots loadStaticSlots(Scene& scene, const std::string& key,
+                                id<MTLSamplerState>* sampler_out, bool compress);
+    void           clearImageCaches();
+    void           replaceStaticSlot(const std::string& key, StaticSlots& slots, StaticSlots replacement);
+    void           refreshStaticImagesForCompressionChange(Scene& scene, bool enabled);
+    void           refreshTargetMipLevels(Scene& scene) const;
     /// Names the replaceable images this graph binds. Called once per compiled
     /// graph, because the answer cannot change inside one.
     void collectRuntimeImageKeys(Scene& scene);
@@ -3237,7 +3248,7 @@ void MetalRender::Impl::releaseGraph()
     hidden_stale.clear();
     hidden_stale_at_frame_start.clear();
     releaseTransientResidencyState();
-    images.clear();
+    clearImageCaches();
     cookie_sources_ready = cookie_binding_ready = cookie_projection_read = false;
     bound_cookie_light = nullptr;
     light_cookie_texture = nil;
@@ -3245,7 +3256,6 @@ void MetalRender::Impl::releaseGraph()
     runtime_image_rings.clear();
     runtime_image_keys.clear();
     runtime_image_uploads = 0;
-    samplers.clear();
     // A new graph, and nothing an optional build started for the old one may
     // arrive in it. The mailbox is replaced rather than emptied, so a build
     // still running writes into a box nobody reads and the pipeline it produces
@@ -4030,64 +4040,129 @@ id<MTLTexture> MetalRender::Impl::resolveTexture(Scene& scene, const std::string
     }
 
     if (scene.imageParser == nullptr) return nil;
-    auto parsed = scene.imageParser->Parse(key);
-    if (parsed == nullptr || parsed->slots.empty() || parsed->slots.front().mipmaps.empty()) {
-        return nil;
+    return importStaticImage(scene, key, sampler_out, image_slot);
+}
+
+void MetalRender::Impl::clearImageCaches()
+{
+    images.clear();
+    samplers.clear();
+}
+
+void MetalRender::Impl::replaceStaticSlot(const std::string& key, StaticSlots& slots, StaticSlots replacement)
+{
+    if (replacement.size() != 1) {
+        for (auto texture : replacement) SharedImageCache::shared().releaseReader(texture, false);
+        return;
     }
+    // The dormancy table holds the previous texture too. Only reset this
+    // entry, since unrelated dormant images may still be awaiting a reupload.
+    const bool dormant = dormant_volatile_textures.erase((__bridge const void*)slots.front()) != 0;
+    SharedImageCache::shared().releaseReader(slots.front(), dormant);
+    slots.swap(replacement);
+    for (auto& entry : dormant_images) {
+        if (entry.key != key) continue;
+        entry.slots = slots;
+        entry.pending_reupload_slots.clear();
+        entry.is_volatile = false;
+        entry.unused_frames = 0;
+        break;
+    }
+}
+
+void MetalRender::Impl::refreshStaticImagesForCompressionChange(Scene& scene, bool enabled)
+{
+    // Dropping a display's last reader may make the old texture volatile.
+    drainQueue();
+    // Never evict a valid texture until its replacement is available. In
+    // particular, a sheet or a failed cookie import is not a compression target.
+    for (auto& [key, slots] : images) {
+        if (slots.size() != 1 || !metal::MayChangeCompression(key, slots.front())) continue;
+        const auto found = scene.textures.find(key);
+        if (found != scene.textures.end() && found->second.isSprite) continue;
+        replaceStaticSlot(key, slots, loadStaticSlots(scene, key, nullptr, enabled));
+    }
+    texture_compression_applied = enabled;
+    if (cookie_sources_ready) {
+        cookie_binding_ready = false;
+        refreshLightCookie(scene);
+    }
+    static_cache.InvalidateAll();
+    present_gate.Invalidate();
+}
+
+id<MTLTexture> MetalRender::Impl::importStaticImage(Scene& scene, const std::string& key,
+                                                    id<MTLSamplerState>* sampler_out,
+                                                    int                  image_slot)
+{
+    auto loaded = loadStaticSlots(scene, key, sampler_out, texture_compression_applied);
+    if (loaded.empty()) return nil;
+    const auto& slots = images.emplace(key, std::move(loaded)).first->second;
+    if (image_slot < 0 || static_cast<std::size_t>(image_slot) >= slots.size()) {
+        return slots.front();
+    }
+    return slots[static_cast<std::size_t>(image_slot)];
+}
+
+MetalRender::Impl::StaticSlots MetalRender::Impl::loadStaticSlots(
+    Scene& scene, const std::string& key, id<MTLSamplerState>* sampler_out, bool compress)
+{
+    if (!scene.imageParser) return {};
+    auto parsed = scene.imageParser->Parse(key);
+    if (parsed == nullptr || parsed->slots.empty()) return {};
+    if (parsed->slots.front().mipmaps.empty()) return {};
 
     MTLPixelFormat format {};
     uint32_t       bytes_per_pixel = 0;
     uint32_t       block_bytes     = 0;
     if (! ToMetalImageFormat(parsed->header.format, device.supportsBCTextureCompression, format,
                              bytes_per_pixel, block_bytes)) {
-        return nil;
+        return {};
     }
-
-    // Every slot for a sprite sheet, the first one for anything else. A sheet
-    // whose frames are spread over several images names the one it wants
-    // through the frame's `imageId`, and importing only one would play the whole animation
-    // out of the first sheet. A texture that is not a sheet has no way to reach
-    // a second slot, so uploading one would be memory nothing can sample.
-    const auto  scene_texture = scene.textures.find(key);
-    const bool  is_sprite =
+    const auto        scene_texture = scene.textures.find(key);
+    const bool        is_sprite =
         scene_texture != scene.textures.end() ? scene_texture->second.isSprite
                                               : parsed->header.isSprite;
     const std::size_t wanted = is_sprite ? parsed->slots.size() : 1;
     std::vector<id<MTLTexture>> slot_textures;
     slot_textures.reserve(wanted);
     for (std::size_t slot_index = 0; slot_index < wanted; ++slot_index) {
-        const auto& slot = parsed->slots[slot_index];
-        if (slot.mipmaps.empty() || slot.width <= 0 || slot.height <= 0) break;
-        // Block-compressed volumes are not a thing the reference loads either.
+        const auto& source = parsed->slots[slot_index];
+        Image::Slot prepared_slot;
+        const bool prepare = !is_sprite && (compress || metal::Trim2DMipmapsEnabled());
+        if (prepare) prepared_slot = metal::BorrowImageSlot(source);
+        const auto& slot = prepare ? prepared_slot : source;
+        if (slot.mipmaps.empty() || slot.width <= 0) break;
+        if (slot.height <= 0) break;
         if (slot.depth > 1 && block_bytes > 0) break;
-        // The same picture on the same GPU is one texture, whichever display asked: a texture
-        // another display holds is bound as it is, once its pixels are confirmed equal to the
-        // ones parsed here.
+        metal::StaticImagePrepContext prep_ctx {
+            scene, key, descriptions, device, *parsed,
+            output_width, output_height, is_sprite, pipeline_archive_root, compress,
+        };
+        metal::StaticImagePrepResult prep_res { format, bytes_per_pixel, block_bytes };
+        if (prepare) metal::PrepareStaticImageSlot(prep_ctx, prepared_slot, prep_res);
         SharedImageRequest request;
         request.device          = device;
         request.name            = key;
         request.slot_index      = slot_index;
-        request.format          = format;
+        request.format          = prep_res.format;
         request.slot            = &slot;
-        request.bytes_per_pixel = bytes_per_pixel;
-        request.block_bytes     = block_bytes;
+        request.bytes_per_pixel = prep_res.bytes_per_pixel;
+        request.block_bytes     = prep_res.block_bytes;
         request.depth           = static_cast<uint32_t>(std::max(slot.depth, 1));
         request.queue           = queue;
         id<MTLTexture> texture = SharedImageCache::shared().import(request, [&]() -> id<MTLTexture> {
-            return MakeImageTexture(device, format, slot, bytes_per_pixel, block_bytes);
+            return MakeImageTexture(device, prep_res.format, slot, prep_res.bytes_per_pixel,
+                                    prep_res.block_bytes);
         });
         if (texture == nil) break;
         slot_textures.push_back(texture);
     }
-    if (slot_textures.empty()) return nil;
-
-    const auto inserted = images.emplace(key, std::move(slot_textures)).first;
     if (sampler_out != nullptr) {
-        const auto found = scene.textures.find(key);
-        *sampler_out     = samplerFor(found != scene.textures.end() ? found->second.sample
-                                                                   : parsed->header.sample);
+        *sampler_out = samplerFor(scene_texture != scene.textures.end() ? scene_texture->second.sample
+                                                                        : parsed->header.sample);
     }
-    return pick(inserted->second);
+    return slot_textures;
 }
 
 id<MTLRenderPipelineState> MetalRender::Impl::pipelineFor(
@@ -4117,6 +4192,17 @@ void MetalRender::SetPipelineArchivePath(std::string_view path)
 /// half-resolution blur buffer at 50% internal scale is therefore a quarter of
 /// the canvas in each axis, which is what makes the two scales compose instead
 /// of one overwriting the other.
+void MetalRender::Impl::refreshTargetMipLevels(Scene& scene) const
+{
+    for (auto& [name, target] : scene.renderTargets) {
+        (void)name;
+        if (! target.has_mipmap) continue;
+        const auto smaller = std::max(1, std::min(target.width, target.height));
+        target.mipmap_level =
+            std::max(3u, static_cast<uint32_t>(std::floor(std::log2(smaller)))) - 2u;
+    }
+}
+
 void MetalRender::Impl::resolveTargetSizes(Scene& scene)
 {
     const Extent2D fallback { std::max<uint32_t>(1, output_width),
@@ -4199,14 +4285,7 @@ void MetalRender::Impl::resolveTargetSizes(Scene& scene)
             target->height = static_cast<int32_t>(capped.height);
         }
     }
-
-    for (auto& [name, target] : scene.renderTargets) {
-        (void)name;
-        if (! target.has_mipmap) continue;
-        const auto smaller = std::max(1, std::min(target.width, target.height));
-        target.mipmap_level =
-            std::max(3u, static_cast<uint32_t>(std::floor(std::log2(smaller)))) - 2u;
-    }
+    refreshTargetMipLevels(scene);
 }
 
 static std::unordered_set<std::string> ReferencedRenderTargets(
@@ -5606,7 +5685,21 @@ void MetalRender::Impl::resumeSuspendedImageSlots()
 bool MetalRender::Impl::reuploadSingleSlot(id<MTLTexture> texture, const Image::Slot& source,
                                            const ReuploadSlotFormat& format)
 {
-    if (texture == nil || texture.pixelFormat != format.fmt) return false;
+    if (texture == nil) return false;
+    if (texture.pixelFormat == MTLPixelFormatASTC_4x4_LDR ||
+        texture.pixelFormat == MTLPixelFormatASTC_4x4_sRGB) {
+        // Restore the representation that was actually allocated. The global
+        // preference may already have changed while this display was asleep.
+        if (source.mipmaps.size() < texture.mipmapLevelCount) return false;
+        auto slot = metal::BorrowImageSlot(source);
+        slot.mipmaps.resize(texture.mipmapLevelCount);
+        metal::StaticImagePrepResult result;
+        if (!metal::TryEncodeAstcSlot(device, slot, format.fmt, pipeline_archive_root, slot, result))
+            return false;
+        if (texture.pixelFormat != result.format) return false;
+        return SharedImageCache::shared().reuploadPurged(texture, slot, 0, result.block_bytes, queue);
+    }
+    if (texture.pixelFormat != format.fmt) return false;
     return SharedImageCache::shared().reuploadPurged(texture, source, format.bpp,
                                                      format.block_bytes, queue);
 }
@@ -8812,6 +8905,7 @@ bool MetalRender::Impl::compile(Scene& scene, rg::RenderGraph& graph)
     video.setPaused(video_paused);
     video.setRate(video_rate);
 
+    texture_compression_applied = metal::EffectiveSceneTextureCompressionEnabled();
     prepared.resize(descriptions.size());
     uint32_t uniform_cursor = 0;
     for (std::size_t i = 0; i < descriptions.size(); ++i) {
@@ -9699,6 +9793,10 @@ bool MetalRender::drawFrame(Scene& scene, bool* presented)
     if (pImpl->raster_window_stale && ! pImpl->resizeTargets(scene)) {
         pImpl->raster_window_stale = true;
         return false;
+    }
+    const bool texture_compression = metal::EffectiveSceneTextureCompressionEnabled();
+    if (texture_compression != pImpl->texture_compression_applied) {
+        pImpl->refreshStaticImagesForCompressionChange(scene, texture_compression);
     }
     UpdateSceneReflection(scene);
     // The host calls FrameBegin before scripts tick. Shadow cameras must see the
@@ -11147,6 +11245,20 @@ void MetalRender::SuspendPipelineArchiveQueueForTests(bool suspended)
 bool MetalRender::BuildArchivedPipelineForTests(std::string_view archive_root, uint32_t variant)
 {
     return MetalProgramCache::shared().buildArchivedPipeline(archive_root, variant);
+}
+
+bool MetalRender::PurgeStaticImagesForTests() const
+{
+    if (!pImpl) return false;
+    bool purged = false;
+    for (const auto& [_, slots] : pImpl->images) {
+        for (id<MTLTexture> texture : slots) {
+            if ([texture setPurgeableState:MTLPurgeableStateKeepCurrent] != MTLPurgeableStateVolatile) continue;
+            [texture setPurgeableState:MTLPurgeableStateEmpty];
+            purged |= [texture setPurgeableState:MTLPurgeableStateKeepCurrent] == MTLPurgeableStateEmpty;
+        }
+    }
+    return purged;
 }
 
 std::weak_ptr<void> MetalRender::QueueIsolatedArchiveWriteForTests(std::string_view root)

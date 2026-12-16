@@ -15,6 +15,7 @@
 #include "SceneWallpaperSurface.hpp"
 #include "Utils/Logging.h"
 #include "MetalRender/MetalDisplayFraming.hpp"
+#include "MetalRender/MetalTextureCompression.hpp"
 #include "MetalRender/MetalUpscaling.hpp"
 #include "MetalRender/MetalVideoSupport.hpp"
 #include "RenderCommon/StaticSubgraphCache.hpp"
@@ -1466,6 +1467,18 @@ extern "C" void owe_set_scene_display_framing_enabled(bool enabled)
 extern "C" bool owe_scene_display_framing_enabled(void)
 {
     return wallpaper::metal::MetalSceneDisplayFramingEnabled();
+}
+
+extern "C" void owe_set_scene_texture_compression_enabled(bool enabled)
+{
+    if (wallpaper::metal::MetalSceneTextureCompressionEnabled() == enabled) return;
+    wallpaper::metal::SetMetalSceneTextureCompressionEnabled(enabled);
+    wallpaper::SceneWallpaper::requestFramesForSettingsChange();
+}
+
+extern "C" bool owe_scene_texture_compression_enabled(void)
+{
+    return wallpaper::metal::MetalSceneTextureCompressionEnabled();
 }
 
 extern "C" void owe_set_metalfx_upscaling_enabled(bool enabled)

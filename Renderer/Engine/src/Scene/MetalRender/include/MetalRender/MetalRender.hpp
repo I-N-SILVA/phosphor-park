@@ -523,6 +523,7 @@ public:
 
     /// Forces volatile non-output scene targets to discard backing memory for suspension/restore tests.
     bool PurgeNonOutputTargetsForTests() const;
+    bool PurgeStaticImagesForTests() const;
 #endif
 
 private:
