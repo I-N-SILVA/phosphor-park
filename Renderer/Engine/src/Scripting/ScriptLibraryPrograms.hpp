@@ -75,20 +75,23 @@ var MEDIA_COLORS = ['primaryColor', 'secondaryColor', 'tertiaryColor', 'textColo
 
 // Runs the factory the native side compiled: the script's top level executes here
 // and its handlers come back as plain functions of that scope.
-function make(factory, kind, layerName, animIndex, effectRef, animRef) {
+function scriptObjectOf(layer, layerKey, animIndex, effectRef, animRef) {
+  if (layer === undefined) return undefined;
+  var object = layer;
+  if (animIndex >= 0) object = animationLayerOf(layerKey, animIndex);
+  else if (effectRef === 'particle:') object = particleInstanceObjectOf(layer);
+  else if (effectRef && effectRef.indexOf('material:') === 0) object = layerMaterialObjectOf(layer, effectRef);
+  else if (effectRef) object = effectObjectOf(layer, effectRef);
+  return animRef ? settingObjectOf(object, layer, animRef) : object;
+}
+
+function make(factory, kind, layerName, animIndex, effectRef, animRef, programId, canSuspend) {
   var sp = {};
   var builder = makeBuilder(sp);
   // The layer the script belongs to: its key, or (a test's) name.
   var layerKey = layerName ? (n.hasNode(layerName) ? layerName : n.resolve(layerName)) : '';
   var layer = layerName ? layerFor(layerKey) : undefined;
-  var object = layer;
-  if (layer !== undefined) {
-    if (animIndex >= 0) object = animationLayerOf(layerKey, animIndex);
-    else if (effectRef === 'particle:') object = particleInstanceObjectOf(layer);
-    else if (effectRef && effectRef.indexOf('material:') === 0) object = layerMaterialObjectOf(layer, effectRef);
-    else if (effectRef) object = effectObjectOf(layer, effectRef);
-    if (animRef) object = settingObjectOf(object, layer, animRef);
-  }
+  var object = scriptObjectOf(layer, layerKey, animIndex, effectRef, animRef);
   var hooks = {};
   var scene = Object.create(sceneProxy);
   Object.defineProperty(scene, 'createLayer', {
@@ -99,9 +102,11 @@ function make(factory, kind, layerName, animIndex, effectRef, animRef) {
     },
     writable: true, configurable: true, enumerable: false
   });
-  var prog = { kind: kind, layerName: layerName, layerKey: layerKey, layer: layer, object: object,
-               h: null, sp: sp, started: false, caps: 0, handledButton: false };
+  var prog = { kind: kind, id: programId || '', ready: false, disabled: false, layerName: layerName,
+               layerKey: layerKey, layer: layer, object: object, h: null, sp: sp, started: false,
+               caps: 0, handledButton: false };
   hooks.scope = Object.create(null);
+  if (canSuspend) bindAsyncRegistrations(hooks.scope, scene, prog);
   Object.defineProperties(hooks.scope, {
     thisLayer: { get: function () { return (activeProgram || prog).layer; } },
     thisObject: { get: function () { return (activeProgram || prog).object; } }
@@ -111,6 +116,7 @@ function make(factory, kind, layerName, animIndex, effectRef, animRef) {
   try {
     prog.h = factory(scene, function createScriptProperties() { return builder; }, sp,
                      moduleNamespace, moduleNamed, hooks);
+    prog.ready = true;
   } catch (e) {
     // What a script threw is described here, inside the budgeted call, rather than by
     // the host reading properties off an object the script made.
@@ -119,6 +125,7 @@ function make(factory, kind, layerName, animIndex, effectRef, animRef) {
     throw failure;
   } finally {
     activeProgram = previous;
+    if (!prog.ready) disableProgram(prog);
   }
   var h = prog.h;
   var caps = typeof h.update === 'function' ? 1 : 0;
@@ -129,6 +136,7 @@ function make(factory, kind, layerName, animIndex, effectRef, animRef) {
 }
 
 function guard(entry, prog, arg) {
+  if (prog.disabled) return;
   var f = prog.h[entry];
   if (typeof f !== 'function') return;
   try { callInProgram(prog, f, arg); } catch (e) { reportError(entry, e); }
@@ -166,6 +174,7 @@ function userNotices(prog, hasRuntime) {
 // One evaluation of a value program (the host has refreshed `engine` already).
 // Answers what `update` returned; `undefined` is "no value".
 function evaluate(prog, value, hasRuntime) {
+  if (prog.disabled) return undefined;
   refreshAudio();
   runTimers();
   var update = prog.h.update;
@@ -182,9 +191,9 @@ function startScene(prog) {
 
 function tickScene(prog) {
   refreshAudio();
-  runTimers();
+  runTimers(true);
   guard('update', prog, undefined);
-  try { runListeners('update', undefined); } catch (e) { reportError('update', e); }
+  runUpdateListeners();
 }
 
 function cursorEvent(prog, index, button) {
@@ -259,7 +268,16 @@ function resizeListeners() {
 function applyProps(prog, changed) { guard('applyUserProperties', prog, changed); }
 function destroyProgram(prog) { guard('destroy', prog, undefined); }
 // After an interrupted call: the state a call leaves behind while it runs.
-function resetTransient() { shortcutBudget = Infinity; activeProgram = null; }
+function resetTransient() {
+  var interrupted = activeProgram;
+  shortcutBudget = Infinity;
+  activeProgram = null;
+  runningTimers = false;
+  // An interrupt can land between notifying the host and editing the list.
+  n.updateListeners(!!(listeners.update && listeners.update.length));
+  if (interrupted && !interrupted.ready) disableProgram(interrupted);
+  return interruptSharedCallback();
+}
 
 // ---- the global environment scripts see -----------------------------------
 function lock(name, value) {
@@ -291,7 +309,7 @@ return {
   mediaJson: mediaJson, mediaThumbnail: mediaThumbnail, resizeProgram: resizeProgram,
   resizeListeners: resizeListeners, applyProps: applyProps, destroyProgram: destroyProgram,
   noticeLanguage: noticeLanguage, notifyEnded: notifyAnimationLayerEnded, notifyVideoEnded: notifyVideoEnded,
-  resetTransient: resetTransient, runInit: runInit, userNotices: userNotices
+  resetTransient: resetTransient, runInit: runInit, userNotices: userNotices, disableProgram: disableProgram
 };
 })
 )JS";

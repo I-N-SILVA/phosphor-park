@@ -411,5 +411,650 @@ TEST(ScriptHost, SortLayerThroughTheRuntimeReportsWhetherAnythingMoved)
     EXPECT_EQ(unknown.Index("third"), 2);
 }
 
+TEST(ScriptHost, BrokenUpdateScriptIsDisabledAfterConsecutiveErrors)
+{
+    auto rt = MakeRuntime();
+    ScriptLimits limits = rt->scriptEngine().Limits();
+    limits.max_consecutive_errors = 4;
+    rt->scriptEngine().SetLimits(limits);
+
+    auto broken = Start(rt->scriptEngine(), rt.get(), R"js(
+        export function update(value) {
+            let undef = undefined;
+            undef.visible = false;
+            return value;
+        }
+    )js", "broken");
+    ASSERT_NE(broken, nullptr);
+    for (int i = 0; i < 4; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        EXPECT_TRUE(broken->Valid());
+        (void)broken->Evaluate(host, DynamicValue(0.0f));
+    }
+    EXPECT_FALSE(broken->Valid());
+    const auto errors_when_disabled = rt->scriptErrorCount();
+    EXPECT_EQ(errors_when_disabled, 5u);
+    for (int i = 4; i < 12; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        EXPECT_EQ(broken->Evaluate(host, DynamicValue(0.0f)), nullptr);
+    }
+    EXPECT_EQ(rt->scriptErrorCount(), errors_when_disabled);
+}
+
+TEST(ScriptHost, TransientUpdateErrorResetsConsecutiveErrorStreakOnSuccess)
+{
+    auto rt = MakeRuntime();
+    ScriptLimits limits = rt->scriptEngine().Limits();
+    limits.max_consecutive_errors = 4;
+    rt->scriptEngine().SetLimits(limits);
+
+    auto transient = Start(rt->scriptEngine(), rt.get(), R"js(
+        var n = 0;
+        export function update(value) {
+            ++n;
+            if (n % 4 !== 0 && n < 7) {
+                throw new Error("transient");
+            }
+            return n;
+        }
+    )js", "transient");
+    ASSERT_NE(transient, nullptr);
+    for (int i = 0; i < 6; ++i) {
+        EXPECT_TRUE(transient->Valid());
+        (void)Frame(*transient, i * kFrame);
+    }
+    EXPECT_TRUE(transient->Valid());
+    EXPECT_FLOAT_EQ(Frame(*transient, 6 * kFrame), 7.0f);
+}
+
+TEST(ScriptHost, SharedUpdateListenerErrorDisablesOwnerWithoutDisablingHealthyProgram)
+{
+    auto rt = MakeRuntime();
+    ScriptLimits limits = rt->scriptEngine().Limits();
+    limits.max_consecutive_errors = 4;
+    rt->scriptEngine().SetLimits(limits);
+
+    ProjectProperties props;
+    ScriptHostContext init_host {};
+    auto bad = rt->scriptEngine().CreateSceneScriptProgram(
+        *rt, R"js(
+            shared.badIntervals = 0;
+            engine.setInterval(function () { shared.badIntervals += 1; }, 10);
+            engine.on('update', function () {
+                let missing = undefined;
+                return missing.x;
+            });
+            export function init() {}
+        )js", "bad_layer", props, init_host);
+    auto good = rt->scriptEngine().CreateSceneScriptProgram(
+        *rt, R"js(
+            shared.goodTicks = 0;
+            export function update() { shared.goodTicks += 1; }
+        )js", "good_layer", props, init_host);
+    ASSERT_NE(bad, nullptr);
+    ASSERT_NE(good, nullptr);
+
+    for (int i = 0; i < 10; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = (i + 1) * 0.02;
+        if (bad->Valid()) bad->Tick(host);
+        if (good->Valid()) good->Tick(host);
+    }
+    EXPECT_FALSE(bad->Valid());
+    EXPECT_TRUE(good->Valid());
+
+    auto probe = Start(rt->scriptEngine(), rt.get(), R"js(
+        export function update() { return shared.goodTicks * 100 + shared.badIntervals; }
+    )js", "probe");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 1.0), 1002.0f);
+}
+
+TEST(ScriptHost, SuccessfulSharedListenerRunsBreakItsOwnErrorStreak)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto owner = Start(engine, rt.get(), R"js(
+        var runs = 0;
+        engine.on('update', function () {
+            if (++runs % 2) throw new Error("intermittent");
+        });
+    )js");
+    auto ticker = engine.CreateSceneScriptProgram(*rt, "export function update() {}", "ticker", {}, {});
+    ASSERT_NE(owner, nullptr);
+    ASSERT_NE(ticker, nullptr);
+    for (int i = 0; i < 6; ++i) ticker->Tick({});
+    EXPECT_TRUE(owner->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), 3u);
+}
+
+TEST(ScriptHost, SuccessfulPropertyUpdatesDoNotMaskARepeatingListenerFailure)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto owner = Start(engine, rt.get(), R"js(
+        engine.on('update', function () { throw new Error("persistent"); });
+        export function update(value) { return value; }
+    )js");
+    auto ticker = engine.CreateSceneScriptProgram(*rt, "export function update() {}", "ticker", {}, {});
+    ASSERT_NE(owner, nullptr);
+    ASSERT_NE(ticker, nullptr);
+    for (int i = 0; i < 4; ++i) {
+        if (owner->Valid()) (void)Frame(*owner, i * kFrame);
+        ticker->Tick({});
+    }
+    EXPECT_FALSE(owner->Valid());
+    EXPECT_TRUE(ticker->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), 3u);
+}
+
+TEST(ScriptHost, AThrowingListenerRegisteredAfterAwaitCannotBlockLaterListenersForever)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto owner = Start(engine, rt.get(), R"js(
+        (async function () {
+            await Promise.resolve();
+            engine.on('update', function () { throw new Error("after await"); });
+        })();
+    )js");
+    ASSERT_NE(owner, nullptr);
+    auto ticker = engine.CreateSceneScriptProgram(*rt, R"js(
+        shared.runs = 0;
+        engine.on('update', function () { ++shared.runs; });
+    )js", "ticker", {}, {});
+    ASSERT_NE(ticker, nullptr);
+    for (int i = 0; i < 5; ++i) ticker->Tick({});
+    EXPECT_TRUE(ticker->Valid());
+    auto probe = Start(engine, rt.get(), "export function update() { return shared.runs; }");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 1.0), 3.0f);
+}
+
+TEST(ScriptHost, APropertyListenerKeepsRunningWhenTheOnlySceneUpdateIsDisabled)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto listener = Start(engine, rt.get(), R"js(
+        shared.ticks = 0;
+        engine.on('update', function () { ++shared.ticks; });
+        export function update() { return shared.ticks; }
+    )js");
+    auto scene = engine.CreateSceneScriptProgram(*rt,
+        "export function update() { throw new Error('broken'); }", "ticker", {}, {});
+    ASSERT_NE(listener, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 0; i < 5; ++i) scene->Tick({});
+    EXPECT_FALSE(scene->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), 3u);
+    EXPECT_FLOAT_EQ(Frame(*listener, 1.0), 5.0f);
+}
+
+TEST(ScriptHost, ASharedListenerTimeoutRetiresItsOwnerAndLeavesTheTickerAlone)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.call_budget_ms = 10;
+    limits.max_consecutive_interrupts = 2;
+    engine.SetLimits(limits);
+    auto listener = Start(engine, rt.get(),
+        "engine.on('update', function () { for (;;) {} });", "listener");
+    auto scene = engine.CreateSceneScriptProgram(*rt,
+        "export function update() {}", "ticker", {}, {});
+    ASSERT_NE(listener, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 0; i < 4; ++i) scene->Tick({});
+    EXPECT_FALSE(listener->Valid());
+    EXPECT_TRUE(scene->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), 3u);
+}
+
+TEST(ScriptHost, ASharedRegistrationHelperPreservesTheActiveCaller)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto helper = Start(engine, rt.get(), R"js(
+        async function later() { await Promise.resolve(); }
+        shared.register = function () {
+            engine.on('update', function () { throw new Error("caller"); });
+        };
+    )js", "helper");
+    auto caller = engine.CreateSceneScriptProgram(*rt,
+        "export function init() { shared.register(); }", "caller", {}, {});
+    ASSERT_NE(helper, nullptr);
+    ASSERT_NE(caller, nullptr);
+    caller->Tick({});
+    caller->Tick({});
+    EXPECT_TRUE(helper->Valid());
+    EXPECT_FALSE(caller->Valid());
+}
+
+TEST(ScriptHost, AsyncRegistrationKeepsTheSharedSceneAndWorksWithFrozenEngineMethods)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto first = Start(engine, rt.get(), "shared.original = scene; Object.freeze(engine);");
+    ASSERT_NE(first, nullptr);
+    auto next = Start(engine, rt.get(), R"js(
+        shared.fired = 0;
+        (async function () {
+            await Promise.resolve();
+            engine.setTimeout(function () { ++shared.fired; }, 1);
+        })();
+        export function update() { return scene === shared.original ? shared.fired : -1; }
+    )js");
+    ASSERT_NE(next, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*next, 1.0), 1.0f);
+}
+
+TEST(ScriptHost, TimersAndListenersRegisteredAfterAwaitRetireWithTheirProgram)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto scene = engine.CreateSceneScriptProgram(*rt, R"js(
+        shared.calls = 0;
+        (async function () {
+            await Promise.resolve();
+            engine.setInterval(function () { shared.calls++; }, 1);
+            setInterval(function () { shared.calls++; }, 1);
+            engine.on('update', function () { shared.calls++; });
+            thisScene.on('update', function () { shared.calls++; });
+            scene.on('update', function () { shared.calls++; });
+            shared.sameFactory = scene.createLayer === globalThis.scene.createLayer;
+        })();
+        export function update() { throw new Error("retire"); }
+    )js", "owner", {}, {});
+    ASSERT_NE(scene, nullptr);
+    auto other = Start(engine, rt.get(), R"js(
+        shared.peerTicks = 0;
+        thisScene.on('update', function () { ++shared.peerTicks; });
+        export function update() { return shared.peerTicks; }
+    )js");
+    ASSERT_NE(other, nullptr);
+    for (int i = 1; i <= 5; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        scene->Tick(host);
+    }
+    ASSERT_FALSE(scene->Valid());
+    auto probe = Start(engine, rt.get(), "export function update() { return shared.sameFactory ? shared.calls : -1; }");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 1.0), 10.0f);
+    EXPECT_FLOAT_EQ(Frame(*other, 1.0), 5.0f);
+}
+
+TEST(ScriptHost, ADisabledSceneStillDeliversAnotherProgramsDueTimer)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto owner = Start(engine, rt.get(), R"js(
+        shared.timer = 0;
+        engine.setTimeout(function () { ++shared.timer; }, 200);
+    )js");
+    auto scene = engine.CreateSceneScriptProgram(*rt,
+        "export function update() { throw new Error('broken'); }", "ticker", {}, {});
+    ASSERT_NE(owner, nullptr);
+    ASSERT_NE(scene, nullptr);
+    scene->Tick({});
+    scene->Tick({});
+    ASSERT_FALSE(scene->Valid());
+    ScriptHostContext later {};
+    later.runtime_seconds = 0.5;
+    scene->Tick(later);
+    // Read at an earlier clock so the probe itself cannot deliver the timer.
+    auto probe = Start(engine, rt.get(), "export function update() { return shared.timer; }");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 0.0), 1.0f);
+}
+
+TEST(ScriptHost, ARepeatingTimerCannotExhaustAnotherProgramsTickForever)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.call_budget_ms = 10;
+    limits.max_consecutive_interrupts = 2;
+    engine.SetLimits(limits);
+    auto timer = Start(engine, rt.get(),
+        "engine.setInterval(function () { for (;;) {} }, 1);", "timer");
+    auto scene = engine.CreateSceneScriptProgram(*rt, R"js(
+        shared.ticks = 0;
+        engine.on('update', function () { ++shared.ticks; });
+    )js", "ticker", {}, {});
+    ASSERT_NE(timer, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 1; i <= 5; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        scene->Tick(host);
+    }
+    EXPECT_FALSE(timer->Valid());
+    EXPECT_TRUE(scene->Valid());
+    auto probe = Start(engine, rt.get(), "export function update() { return shared.ticks; }");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 1.0), 3.0f);
+}
+
+// Advance on QuickJS budget polls, independent of machine load. Measure one
+// unit of script work so one unit fits a call but two together exceed it.
+void InstallSharedBudgetWork(SceneRuntimeContext& rt)
+{
+    auto& engine = rt.scriptEngine();
+    const auto clock = std::make_shared<int64_t>(0);
+    auto limits = engine.Limits();
+    limits.clock_nanoseconds = [clock] { return *clock += 10000; };
+    limits.max_consecutive_interrupts = 2;
+    engine.SetLimits(limits);
+    auto probe = Start(engine, &rt, R"js(
+        shared.spend = function (units) {
+            let total = 0;
+            for (let i = 0; i < units * 100000; ++i) total += i;
+            return total;
+        };
+        export function update() { return shared.spend(1); }
+    )js");
+    ASSERT_NE(probe, nullptr);
+    (void)Frame(*probe, 0.0);
+    const int64_t before = *clock;
+    (void)Frame(*probe, 0.0);
+    limits.call_budget_ms = 1.5 * static_cast<double>(*clock - before) / 1e6;
+    ASSERT_GT(limits.call_budget_ms, 0.0);
+    engine.SetLimits(limits);
+}
+
+TEST(ScriptHost, AListenerThatFitsItsOwnBudgetSurvivesASlowPrecedingUpdate)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    ASSERT_NO_FATAL_FAILURE(InstallSharedBudgetWork(*rt));
+    auto listener = Start(engine, rt.get(), R"js(
+        engine.on('update', function () { shared.spend(1); });
+    )js", "listener");
+    auto scene = engine.CreateSceneScriptProgram(*rt, R"js(
+        export function update() { shared.spend(1); }
+    )js", "ticker", {}, {});
+    ASSERT_NE(listener, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 0; i < 4; ++i) scene->Tick({});
+    EXPECT_GT(rt->scriptErrorCount(), 0u);
+    EXPECT_TRUE(listener->Valid());
+    EXPECT_TRUE(scene->Valid());
+}
+
+TEST(ScriptHost, ACallbackWithoutItsRequestedRetryBudgetDoesNotTakeASecondStrike)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    ASSERT_NO_FATAL_FAILURE(InstallSharedBudgetWork(*rt));
+    // Tick one interrupts the listener. Tick two interrupts the timer before
+    // the listener runs. On tick three both need a retry, but only the timer
+    // gets it. Tick four finally lets the listener run with its full budget.
+    auto timer = Start(engine, rt.get(), R"js(
+        const work = [0, 3, 1, 0];
+        engine.setInterval(function () { shared.spend(work.shift()); }, 1);
+    )js", "early");
+    auto listener = Start(engine, rt.get(), R"js(
+        const work = [3, 1, 1];
+        engine.on('update', function () { shared.spend(work.shift()); });
+    )js", "late");
+    auto scene = engine.CreateSceneScriptProgram(*rt, "export function update() {}", "ticker", {}, {});
+    ASSERT_NE(timer, nullptr);
+    ASSERT_NE(listener, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 1; i <= 4; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        scene->Tick(host);
+    }
+    EXPECT_TRUE(listener->Valid());
+    EXPECT_TRUE(timer->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), 3u);
+}
+
+TEST(ScriptHost, AnAlternatingIntervalCannotStarveALaterRetry)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    ASSERT_NO_FATAL_FAILURE(InstallSharedBudgetWork(*rt));
+    auto early = Start(engine, rt.get(), R"js(
+        let n = 0;
+        engine.setInterval(function () { shared.spend(++n % 2 ? 0 : 3); }, 1);
+    )js", "early");
+    auto late = Start(engine, rt.get(),
+        "engine.setInterval(function () { shared.spend(3); }, 1);", "late");
+    auto scene = engine.CreateSceneScriptProgram(*rt,
+        "shared.steps = 0; export function update() { ++shared.steps; }", "ticker", {}, {});
+    ASSERT_NE(early, nullptr);
+    ASSERT_NE(late, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 1; i <= 12; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        scene->Tick(host);
+    }
+    EXPECT_TRUE(early->Valid());
+    EXPECT_FALSE(late->Valid());
+    auto probe = Start(engine, rt.get(), "export function update() { return shared.steps; }");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_GT(Frame(*probe, 0.0), 0.0f);
+}
+
+TEST(ScriptHost, AThrowingTimerFormatsItsErrorBeforeAnotherTimerSpendsTheBudget)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    ASSERT_NO_FATAL_FAILURE(InstallSharedBudgetWork(*rt));
+    auto early = Start(engine, rt.get(), R"js(
+        engine.setInterval(function () {
+            throw {get message() { shared.spend(0.5); return "early"; }};
+        }, 1);
+    )js", "early");
+    auto late = Start(engine, rt.get(),
+        "engine.setInterval(function () { shared.spend(1); }, 1);", "late");
+    auto scene = engine.CreateSceneScriptProgram(*rt, "export function update() {}", "ticker", {}, {});
+    ASSERT_NE(early, nullptr);
+    ASSERT_NE(late, nullptr);
+    ASSERT_NE(scene, nullptr);
+    for (int i = 1; i <= 4; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = i * kFrame;
+        scene->Tick(host);
+    }
+    EXPECT_TRUE(early->Valid());
+    EXPECT_TRUE(late->Valid());
+    EXPECT_TRUE(scene->Valid());
+}
+
+TEST(ScriptHost, AnInterruptedListenerDoesNotHideASuccessfulDirectUpdate)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.call_budget_ms = 10;
+    limits.max_consecutive_errors = 2;
+    engine.SetLimits(limits);
+    auto scene = engine.CreateSceneScriptProgram(*rt, R"js(
+        var tick = 0;
+        export function update() { if (++tick !== 2) throw new Error("transient"); }
+        engine.on('update', function () { if (tick === 2) for (;;) {} });
+    )js", "ticker", {}, {});
+    ASSERT_NE(scene, nullptr);
+    for (int i = 0; i < 3; ++i) scene->Tick({});
+    EXPECT_TRUE(scene->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), 3u);
+}
+
+TEST(ScriptHost, ARetiredTickerStillDeliversPeerCursorAndMediaListeners)
+{
+    auto rt = MakeRuntime();
+    auto& engine = rt->scriptEngine();
+    auto limits = engine.Limits();
+    limits.max_consecutive_errors = 1;
+    engine.SetLimits(limits);
+    auto owner = Start(engine, rt.get(), R"js(
+        shared.events = 0;
+        engine.on('cursorClick', function () { shared.events += 1; });
+        engine.on('mediaThumbnailChanged', function () { shared.events += 10; });
+        export function update() { return shared.events; }
+    )js");
+    auto scene = engine.CreateSceneScriptProgram(*rt, R"js(
+        export function update() { throw new Error("stop"); }
+        export function cursorClick() { shared.events += 100; }
+    )js", "ticker", {}, {});
+    ASSERT_NE(owner, nullptr);
+    ASSERT_NE(scene, nullptr);
+    scene->Tick({});
+    ASSERT_FALSE(scene->Valid());
+    scene->DispatchCursorClick({});
+    scene->DispatchMediaEventJson(R"({"type":"mediaThumbnailChanged"})");
+    EXPECT_FLOAT_EQ(Frame(*owner, 1.0), 11.0f);
+}
+
+TEST(ScriptHost, FailedScriptLoadCleansUpRegisteredListenersAndTimers)
+{
+    auto rt = MakeRuntime();
+    ProjectProperties props;
+    ScriptHostContext init_host {};
+    auto failed = rt->scriptEngine().CreateSceneScriptProgram(
+        *rt, R"js(
+            shared.orphanTicks = 0;
+            engine.setInterval(function () { shared.orphanTicks += 1; }, 5);
+            engine.on('update', function () {
+                throw new Error("orphan update listener");
+            });
+            throw new Error("top-level load failure");
+        )js", "failed_layer", props, init_host);
+    EXPECT_EQ(failed, nullptr);
+
+    auto healthy = rt->scriptEngine().CreateSceneScriptProgram(
+        *rt, R"js(
+            shared.healthyTicks = 0;
+            export function update() { shared.healthyTicks += 1; }
+        )js", "healthy_layer", props, init_host);
+    ASSERT_NE(healthy, nullptr);
+
+    const auto errors_before_ticks = rt->scriptErrorCount();
+    for (int i = 0; i < 5; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = (i + 1) * 0.02;
+        healthy->Tick(host);
+    }
+    EXPECT_TRUE(healthy->Valid());
+    EXPECT_EQ(rt->scriptErrorCount(), errors_before_ticks);
+
+    auto probe = Start(rt->scriptEngine(), rt.get(), R"js(
+        export function update() { return shared.healthyTicks * 100 + shared.orphanTicks; }
+    )js", "probe");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 1.0), 500.0f);
+}
+
+TEST(ScriptHost, FailedScriptLoadPrunesCanceledTimerAndClearsWakeDeadline)
+{
+    struct RestoreIdleSkip {
+        bool prev { ScriptEngine::SetIdleEvaluationSkipForTests(true) };
+        ~RestoreIdleSkip() { ScriptEngine::SetIdleEvaluationSkipForTests(prev); }
+    } restore_idle_skip;
+
+    auto rt = MakeRuntime();
+    ProjectProperties props;
+    ScriptHostContext init_host {};
+    auto failed = rt->scriptEngine().CreateSceneScriptProgram(
+        *rt, R"js(
+            shared.failedTimerFired = 0;
+            engine.setTimeout(function () { shared.failedTimerFired += 1; }, 5);
+            throw new Error("top-level load failure");
+        )js", "failed_timer_layer", props, init_host);
+    EXPECT_EQ(failed, nullptr);
+
+    auto idle_value = Start(rt->scriptEngine(), rt.get(), R"js(
+        export function init() {}
+    )js", "idle_value");
+    ASSERT_NE(idle_value, nullptr);
+
+    const float current = 7.0f;
+    ASSERT_NO_FATAL_FAILURE((void)idle_value->Evaluate(init_host, DynamicValue(current)));
+
+    ScriptEngine::ResetCallCounts();
+    ScriptHostContext eval_host {};
+    eval_host.runtime_seconds = 1.0;
+    auto out = idle_value->Evaluate(eval_host, DynamicValue(current));
+    EXPECT_EQ(out, nullptr);
+    const auto counts = ScriptEngine::GetCallCounts();
+    EXPECT_LE(counts.library_calls, 1u);
+    EXPECT_EQ(counts.skipped_evaluations, 1u);
+
+    auto probe = Start(rt->scriptEngine(), rt.get(), R"js(
+        export function update() { return shared.failedTimerFired; }
+    )js", "probe");
+    ASSERT_NE(probe, nullptr);
+    EXPECT_FLOAT_EQ(Frame(*probe, 2.0), 0.0f);
+}
+
+TEST(ScriptHost, UpdateLessPropertyScriptFailingSharedListenerStillDisables)
+{
+    struct RestoreIdleSkip {
+        bool prev { ScriptEngine::SetIdleEvaluationSkipForTests(true) };
+        ~RestoreIdleSkip() { ScriptEngine::SetIdleEvaluationSkipForTests(prev); }
+    } restore_idle_skip;
+
+    auto rt = MakeRuntime();
+    ScriptLimits limits = rt->scriptEngine().Limits();
+    limits.max_consecutive_errors = 4;
+    rt->scriptEngine().SetLimits(limits);
+
+    auto prop = Start(rt->scriptEngine(), rt.get(), R"js(
+        export function init() {
+            engine.on('update', function () {
+                let missing = undefined;
+                return missing.x;
+            });
+        }
+    )js", "prop_listener_owner");
+    ASSERT_NE(prop, nullptr);
+
+    ProjectProperties props;
+    ScriptHostContext init_host {};
+    auto healthy = rt->scriptEngine().CreateSceneScriptProgram(
+        *rt, R"js(
+            shared.healthyCount = 0;
+            export function update() { shared.healthyCount += 1; }
+        )js", "healthy_scene_script", props, init_host);
+    ASSERT_NE(healthy, nullptr);
+
+    for (int i = 0; i < 8; ++i) {
+        ScriptHostContext host {};
+        host.runtime_seconds = (i + 1) * kFrame;
+        if (prop->Valid()) (void)prop->Evaluate(host, DynamicValue(0.0f));
+        if (healthy->Valid()) healthy->Tick(host);
+    }
+    EXPECT_FALSE(prop->Valid());
+    EXPECT_TRUE(healthy->Valid());
+}
+
 } // namespace
 } // namespace wallpaper

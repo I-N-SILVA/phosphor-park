@@ -417,6 +417,21 @@ receiver dimensions still return no projection. The
 [WE layer reference](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/ILayer.html)
 describes the public overloads; runtime controls establish the edge behavior above.
 
+If a SceneScript `update` function or an individual `update` listener throws on
+16 consecutive calls, the host stops calling the owning script and removes
+its registered event listeners and timers for the rest of that load. A native
+JavaScript continuation already waiting at `await` can still resume. A successful
+call resets that function's count.
+Listeners run during other scripts' ticks, so a failing listener belongs to the
+script that registered it. Calls through the scoped timer and listener APIs
+keep their owner across `await`. Registrations made through a saved global
+reference can still have no known owner. In that case only the failing callback
+is removed. Timeouts are counted separately.
+If a timer or listener runs out of time after sharing a tick with earlier work,
+one such callback per host call can retry with a full budget on its next turn.
+The retry is bounded to one additional call budget. A callback that did not
+get that retry cannot be disabled on the strength of that timeout.
+
 Script `localStorage` follows Wallpaper Engine's LocalStorageSet/Get (scenescript64.dll
 `sub_181658680`/`sub_181658A80`, wallpaper64.exe `sub_14018E3A0`): the key must be a string
 ("LocalStorageSet key not a string."), `set` stores `JSON.stringify(value)` at the call and

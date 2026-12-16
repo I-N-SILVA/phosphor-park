@@ -35,12 +35,13 @@ function finiteOr(value, fallback) { return typeof value === 'number' && isFinit
 
 var activeProgram = null;
 function callInProgram(program, fn, arg) {
+  if (program && program.disabled) return undefined;
   var previous = activeProgram;
   activeProgram = program;
   try { return fn(arg); }
   finally { activeProgram = previous; }
 }
-function captureCallback(fn) { return { fn: fn, program: activeProgram }; }
+function captureCallback(fn) { return { __proto__: null, fn: fn, program: activeProgram }; }
 function bindProgram(fn) {
   if (typeof fn !== 'function') return fn;
   var program = activeProgram;
@@ -155,16 +156,39 @@ function propertyFallback(name) {
 
 // ---- event listeners ------------------------------------------------------
 var listeners = Object.create(null);
+// Keep the host's callback records private when scripts customize built-ins.
+var setCallbackPrototype = Object.setPrototypeOf;
+function callbackList() { return setCallbackPrototype([], null); }
+var appendCallback = Function.prototype.call.bind(Array.prototype.push);
+var findCallback = Function.prototype.call.bind(Array.prototype.indexOf);
+var removeCallback = Function.prototype.call.bind(Array.prototype.splice);
+var rememberTimer = Function.prototype.call.bind(WeakMap.prototype.set);
+var timerFor = Function.prototype.call.bind(WeakMap.prototype.get);
+var activeSharedCallback = null;
+var waitingRetry = null;
+// A callback interrupted on a denied retry has first claim next time it is
+// due. Defer earlier retries without advancing their timers or changing the
+// registration order. Property evaluations never deliver update listeners.
+function admitRetry(cb, deliversUpdates) {
+  if (waitingRetry === cb) waitingRetry = null;
+  if (waitingRetry) {
+    if (waitingRetry.timer ? waitingRetry.due <= sceneTime : deliversUpdates) return false;
+  }
+  cb.retryGranted = n.retryCallback();
+  return true;
+}
 function addListener(event, fn) {
   if (typeof event !== 'string' || typeof fn !== 'function') return;
   var list = listeners[event];
-  if (list === undefined) listeners[event] = list = [];
+  if (list === undefined) listeners[event] = list = callbackList();
   var callback = captureCallback(fn);
+  if (event === 'update') { callback.failures = 0; callback.timeouts = 0; callback.timer = false; }
   if (callback.program && (event === 'cursorClick' || event === 'cursorDown' || event === 'cursorUp')) {
     var owner = callback.program;
     callback.fn = function (arg) { owner.handledButton = true; return fn(arg); };
   }
-  list.push(callback);
+  if (event === 'update' && list.length === 0) n.updateListeners(true);
+  appendCallback(list, callback);
 }
 // A listener added while the list runs is first called by the next run; a
 // throwing listener ends this run (the caller reports it once).
@@ -172,13 +196,76 @@ function runListeners(event, arg) {
   var list = listeners[event];
   if (list === undefined) return;
   var count = list.length;
-  for (var i = 0; i < count; ++i) callInProgram(list[i].program, list[i].fn, arg);
+  for (var i = 0; i < count; ++i) {
+    var cb = list[i];
+    if (cb.program && cb.program.disabled) continue;
+    callInProgram(cb.program, cb.fn, arg);
+  }
+}
+function removeUpdateListener(cb) {
+  var list = listeners.update;
+  var index = findCallback(list, cb);
+  if (index >= 0) removeCallback(list, index, 1);
+  if (!list.length) n.updateListeners(false);
+}
+// A QuickJS budget interrupt skips the JS catch and finally handlers.
+function interruptSharedCallback() {
+  var cb = activeSharedCallback;
+  activeSharedCallback = null;
+  if (!cb) return 0;
+  // A callback denied a fresh budget ran on another callback's remainder.
+  // Only its first interruption or a granted retry can count against it.
+  var charge = !cb.timeouts || cb.retryGranted;
+  if (!charge && !cb.dead) waitingRetry = cb;
+  if (charge && n.callbackTimeout(cb.program ? cb.program.id : '', ++cb.timeouts)) {
+    if (cb.timer) cb.dead = true;
+    else removeUpdateListener(cb);
+  }
+  if (cb.timer && cb.dead) { compactTimers(); tellHost(); }
+  // Timers precede the direct update, listeners follow it (InterruptedPhase).
+  return cb.timer ? 1 : 2;
+}
+function runUpdateListeners() {
+  var list = listeners.update;
+  if (list === undefined) return;
+  var count = list.length;
+  for (var i = 0; i < count; ++i) {
+    var cb = list[i];
+    if (cb.program && cb.program.disabled) continue;
+    // Listeners run on other programs' ticks too. Only a successful run
+    // of this same callback ends its streak, independent of its owner's update.
+    if (cb.timeouts && !admitRetry(cb, true)) continue;
+    activeSharedCallback = cb;
+    try {
+      callInProgram(cb.program, cb.fn, undefined);
+      activeSharedCallback = null;
+      if (cb.timeouts) cb.timeouts = 0;
+      if (cb.failures) cb.failures = 0;
+    } catch (e) {
+      // Reading the thrown value can itself execute an accessor.
+      var message = describe(e), stack = stackOf(e);
+      activeSharedCallback = null;
+      cb.timeouts = 0;
+      if (n.error('update', message, stack, cb.program ? cb.program.id : '', ++cb.failures))
+        removeUpdateListener(cb);
+      return;
+    }
+  }
 }
 engine.on = addListener;
 
 // ---- timers ---------------------------------------------------------------
-var timers = [];
+var timers = callbackList();
 var cancelers = new WeakMap();
+var runningTimers = false;
+function compactTimers() {
+  var kept = callbackList();
+  var k = 0;
+  for (var j = 0; j < timers.length; ++j) {
+    if (!timers[j].dead) kept[k++] = timers[j];
+  }
+  timers = kept;
+}
 // The host leaves out the frame's call of a value program without `update` while no timer is
 // due and no audio buffer is registered, since `evaluate` would only have run those. It is
 // told the earliest due time of the live timers whenever that may have moved earlier, and
@@ -199,49 +286,99 @@ function tellHost() {
   n.waiting(due, audio);
 }
 function addTimer(fn, delay, repeat) {
+  if (activeProgram && activeProgram.disabled) return function () {};
   var ms = Number(delay);
   if (!(ms > 0)) ms = 0;
   var seconds = ms / 1000;
-  var timer = { fn: fn, program: activeProgram, due: sceneTime + seconds, period: seconds, repeat: repeat && ms > 0, dead: false };
-  timers.push(timer);
+  var timer = { __proto__: null, fn: fn, program: activeProgram, timer: true, timeouts: 0,
+                due: sceneTime + seconds, period: seconds, repeat: repeat && ms > 0, dead: false };
+  appendCallback(timers, timer);
   if (!(timer.due >= toldDue)) tellHost();
-  var cancel = function () { timer.dead = true; };
-  cancelers.set(cancel, timer);
+  var cancel = function () { cancelTimer(timer); };
+  rememberTimer(cancelers, cancel, timer);
   return cancel;
+}
+function cancelTimer(timer) {
+  if (waitingRetry === timer) waitingRetry = null;
+  timer.dead = true;
 }
 function clearTimer(handle) {
   if (typeof handle !== 'function') return;
-  var timer = cancelers.get(handle);
-  if (timer !== undefined) timer.dead = true;
+  var timer = timerFor(cancelers, handle);
+  if (timer !== undefined) cancelTimer(timer);
 }
-function runTimers() {
+function disableProgram(prog) {
+  if (!prog) return;
+  prog.disabled = true;
+  if (waitingRetry && waitingRetry.program === prog) waitingRetry = null;
+  var removedTimer = false;
+  for (var i = 0; i < timers.length; ++i) {
+    if (timers[i].program === prog) {
+      timers[i].dead = true;
+      timers[i].fn = null;
+      timers[i].program = null;
+      removedTimer = true;
+    }
+  }
+  if (removedTimer) {
+    if (!runningTimers) compactTimers();
+    tellHost();
+  }
+  for (var ev in listeners) {
+    var list = listeners[ev];
+    if (list === undefined) continue;
+    var kept = callbackList();
+    var k = 0;
+    for (var j = 0; j < list.length; ++j) {
+      if (list[j].program !== prog) kept[k++] = list[j];
+    }
+    listeners[ev] = kept;
+    if (ev === 'update' && !kept.length) n.updateListeners(false);
+  }
+}
+function runTimers(deliversUpdates) {
   var count = timers.length;
   if (count === 0) return;
   var now = sceneTime;
-  var failed = false, failure;
+  var failure = null;
   var anyDead = false, anyRan = false;
-  for (var i = 0; i < count; ++i) {
-    var timer = timers[i];
-    if (timer.dead) { anyDead = true; continue; }
-    if (timer.due > now) continue;
-    anyRan = true;
-    if (timer.repeat) {
-      var next = timer.due + timer.period;
-      timer.due = next <= now ? now + timer.period : next;
-    } else {
-      timer.dead = true;
-      anyDead = true;
+  runningTimers = true;
+  try {
+    for (var i = 0; i < count; ++i) {
+      var timer = timers[i];
+      if (timer.dead) { anyDead = true; continue; }
+      if (timer.program && timer.program.disabled) {
+        timer.dead = true;
+        anyDead = true;
+        continue;
+      }
+      if (timer.due > now) continue;
+      if (timer.timeouts && !admitRetry(timer, deliversUpdates)) continue;
+      anyRan = true;
+      if (timer.repeat) {
+        var next = timer.due + timer.period;
+        timer.due = next <= now ? now + timer.period : next;
+      } else {
+        timer.dead = true;
+        anyDead = true;
+      }
+      if (typeof timer.fn !== 'function') continue;
+      activeSharedCallback = timer;
+      try { callInProgram(timer.program, timer.fn); }
+      catch (e) {
+        // Format under this timer's own budget. Hold only plain strings
+        // until the other due timers have had their turn.
+        if (!failure) failure = { message: describe(e), stack: stackOf(e) };
+      }
+      activeSharedCallback = null;
+      if (timer.timeouts) timer.timeouts = 0;
     }
-    if (typeof timer.fn !== 'function') continue;
-    try { callInProgram(timer.program, timer.fn); } catch (e) { if (!failed) { failed = true; failure = e; } }
+  } finally {
+    runningTimers = false;
   }
-  if (anyDead || timers.length !== count) {
-    var kept = [];
-    for (var j = 0; j < timers.length; ++j) if (!timers[j].dead) kept.push(timers[j]);
-    timers = kept;
-  }
+  if (anyDead || timers.length !== count) compactTimers();
   if (anyRan || anyDead || timers.length !== count) tellHost();
-  if (failed) reportError('timer pass', failure);
+  if (failure) n.error('timer pass', failure.message, failure.stack);
 }
 engine.setTimeout = function (fn, delay) { return addTimer(fn, delay, false); };
 engine.setInterval = function (fn, delay) { return addTimer(fn, delay, true); };
@@ -251,6 +388,52 @@ G.setTimeout = engine.setTimeout;
 G.setInterval = engine.setInterval;
 G.clearTimeout = clearTimer;
 G.clearInterval = clearTimer;
+
+// Native await continuations do not go through Promise.prototype.then.
+// Keep registration scoped to the author even after its call has returned.
+function bindAsyncRegistrations(scope, scene, prog) {
+  function owned(register) {
+    return function (first, second) {
+      // A helper called by another live program belongs to the caller.
+      if (activeProgram) return register(first, second);
+      if (prog.disabled) return;
+      var previous = activeProgram;
+      activeProgram = prog;
+      try { return register(first, second); }
+      finally { activeProgram = previous; }
+    };
+  }
+  var local;
+  var on = owned(addListener);
+  scope.setTimeout = owned(engine.setTimeout);
+  scope.setInterval = owned(engine.setInterval);
+  // Synchronous calls see the original shared object. Only a continuation
+  // without an active caller needs its own registration functions. Defining
+  // own properties also works when an earlier script froze the shared engine.
+  Object.defineProperty(scope, 'engine', { get: function () {
+    if (activeProgram) return engine;
+    if (!local) local = Object.create(engine, {
+      setTimeout: { value: scope.setTimeout },
+      setInterval: { value: scope.setInterval },
+      on: { value: on }
+    });
+    return local;
+  } });
+  // The scene proxy forwards assignments to the shared scene API. Keep this
+  // binding on the program's own facade, like its createLayer method.
+  Object.defineProperty(scene, 'on', { value: on, configurable: true, writable: true });
+  // Bare scene.createLayer must still use the global placement rules, even
+  // after await. Only the registration method needs the suspended owner.
+  var sharedScene;
+  Object.defineProperty(scope, 'scene', {
+    get: function () {
+      if (activeProgram || G.scene !== sceneProxy) return G.scene;
+      if (!sharedScene) sharedScene = Object.create(sceneProxy, { on: { value: on } });
+      return sharedScene;
+    },
+    set: function (value) { G.scene = value; }
+  });
+}
 
 // ---- shared, localStorage, console ----------------------------------------
 var shared = {
