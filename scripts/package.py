@@ -465,7 +465,7 @@ def package(args):
         notary.notarize(app, credentials)
         print(f"{MARK.ok} Notarized and stapled: {app.name}")
     version = output(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleShortVersionString", info]).strip()
-    image = dmg.build(app, app.parent / dmg.image_name(version), dmg.volume_name(version), icon=resources / "AppIcon.icns")
+    image = dmg.build(app, app.parent / dmg.image_name(version), dmg.volume_name(version), icon=resources / "PhosphorPark.icns")
     if signing.developer_id:
         run(["codesign", "--force", "--sign", signing.identity, "--timestamp", image])
     if credentials:
@@ -482,7 +482,7 @@ def package(args):
     checksum = image.with_name(image.name + ".sha256")
     checksum.write_text(f"{digest}  {image.name}\n")
     if args.install:
-        destination = Path.home() / "Applications/WallpaperMachine.app"
+        destination = Path.home() / "Applications" / dmg.APPLICATION
         destination.parent.mkdir(exist_ok=True)
         if destination.exists():
             raise PackagingError(f"An installation already exists: {destination}. Quit it and explicitly remove/replace it before installation.")

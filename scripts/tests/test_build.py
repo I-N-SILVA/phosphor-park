@@ -119,7 +119,7 @@ class LateAppIconTests(unittest.TestCase):
     def test_a_build_without_the_icon_leaves_it_out_of_the_xcode_build(self):
         self.main("--no-app-icon")
         xcodebuild = next(command for command in self.calls if command[0] == "xcodebuild")
-        self.assertIn("EXCLUDED_SOURCE_FILE_NAMES=AppIcon.icon", xcodebuild)
+        self.assertIn(f"EXCLUDED_SOURCE_FILE_NAMES={build.APP_ICON.name}", xcodebuild)
         self.assertNotIn("codesign", [command[0] for command in self.calls])
 
     def test_installing_the_icon_later_adds_it_to_the_built_app_without_building(self):

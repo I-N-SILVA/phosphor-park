@@ -63,7 +63,7 @@ FAVICON_BACKGROUND = "#ffffff"
 # edge, black Finder labels (Finder ignores Dark Mode on custom backgrounds) and a gray note.
 DMG_FIELD = ("#f3f5fa", "#fcfcfe")  # top -> bottom
 DMG_NOTE = "#626a78"
-DMG_HEADLINE = "Drag WallpaperMachine into Applications"
+DMG_HEADLINE = "Drag Phosphor Park into Applications"
 # `*…*` runs are set in medium weight: the UI names the reader has to find.
 DMG_FOOTNOTE = ("This build is ad hoc signed and not notarized, so macOS may block its first launch.",
                 "If it does, open *System Settings \u203a Privacy & Security* and click *Open Anyway*.")

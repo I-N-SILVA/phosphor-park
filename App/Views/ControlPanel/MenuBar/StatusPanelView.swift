@@ -71,7 +71,7 @@ struct StatusPanelView: View {
         StatusPanelDisplayPicker()
       }
       if panel.state == .unavailable {
-        Text("WallpaperMachine is still starting, or its renderer could not start. Try again in a moment.")
+        Text("Phosphor Park is still starting, or its renderer could not start. Try again in a moment.")
           .font(.system(size: 12))
           .foregroundStyle(theme.surface.onGlass.color)
           .fixedSize(horizontal: false, vertical: true)
@@ -99,7 +99,7 @@ struct StatusPanelView: View {
       if let update = panel.update {
         Button { controller.openUpdates() } label: {
           Label {
-            Text(verbatim: L("WallpaperMachine \(update.version) Available…"))
+            Text(verbatim: L("Phosphor Park \(update.version) Available…"))
               .font(.system(size: 12, weight: .medium))
               .fixedSize(horizontal: false, vertical: true)
           } icon: { Image(systemName: "arrow.down.circle") }
@@ -936,8 +936,8 @@ private struct StatusPanelFooter: View {
       } label: {
         Image(systemName: "power")
       }
-      .help(L("Quit WallpaperMachine"))
-      .accessibilityLabel(Text("Quit WallpaperMachine"))
+      .help(L("Quit Phosphor Park"))
+      .accessibilityLabel(Text("Quit Phosphor Park"))
       .accessibilityIdentifier("status-panel-quit")
     }
     .buttonStyle(ToolbarCapsuleButtonStyle())

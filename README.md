@@ -1,3 +1,16 @@
+# Phosphor Park
+
+Original live wallpapers for Apple silicon Macs. Phosphor Park is an independent fork of [WallpaperMachine](https://github.com/MMFoundation/WallpaperMachine), with a first-run collection inspired by late-’90s CD-ROM art.
+
+![Rain Terminal, the first look in After Hours](Resources/AfterHours/RainTerminal/preview.jpg)
+
+**After Hours** includes Rain Terminal, Sleep Mode, and Last Train. Each has an offline video preview and matching still. The collection opens in the library with display selection, Apply, guarded Undo, and native display setups. Local imports and Steam Workshop remain available through the existing library and Workshop paths.
+
+This branch is an alpha. Watch the [After Hours artwork preview](docs/media/after-hours-preview.mp4) or see the [alpha build and verification guide](docs/phosphor-park-alpha.md), [product plan](PRODUCT-PLAN.md), and [license](LICENSE). The upstream documentation follows below for the inherited engine and format support.
+
+<details>
+<summary>WallpaperMachine upstream README and credits</summary>
+
 <!-- README.zh-CN.md is this page in 简体中文, README.ko.md in 한국어 and README.pt-BR.md in Português: change them together.
      The hero is six real WallpaperMachine renders on a macOS 27 desktop (menu bar and Dock drawn from
      system assets), uploaded as a GitHub attachment. When it changes, update the alt text below and the
@@ -444,3 +457,5 @@ Engine you own; the app bundles neither.
     Wallpapers shown: <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3632513108">千咲 · 不散的春之花</a> and <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3276911872">流萤 · 仲夏萤火之约</a> by 夜莺Night, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3521337568">Cyberpunk: Edgerunner-Lucy</a> by 凉粥, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3648679058">RedBull F1 2026</a> by a bad driver, <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3288938880">绝区零 · 艾莲乔</a> by BIGDEECK and <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3626305963">Into The Abyss</a> by Blloopy. All artwork rights remain with their owners.
   </sub>
 </p>
+
+</details>

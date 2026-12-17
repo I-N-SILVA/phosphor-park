@@ -8,11 +8,27 @@ enum AfterHoursLook: String, CaseIterable, Identifiable {
 
     var id: String { "phosphor-park-\(rawValue.lowercased())" }
 
+    var channelCode: String {
+        switch self {
+        case .rainTerminal: "01"
+        case .sleepMode: "02"
+        case .lastTrain: "03"
+        }
+    }
+
     var title: String {
         switch self {
         case .rainTerminal: "Rain Terminal"
         case .sleepMode: "Sleep Mode"
         case .lastTrain: "Last Train"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .rainTerminal: String(localized: "Rain-streaked station sign · Low motion")
+        case .sleepMode: String(localized: "Quiet server room · Low motion")
+        case .lastTrain: String(localized: "Passing lit train windows · Loop")
         }
     }
 

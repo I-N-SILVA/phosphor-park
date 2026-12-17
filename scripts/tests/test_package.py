@@ -814,10 +814,10 @@ class PipelineTests(unittest.TestCase):
 
     def test_install_copies_the_packaged_app_to_applications_in_the_home_folder(self):
         self.package(install=True)
-        self.assertEqual(tree(self.home / "Applications" / APP), tree(self.app))
+        self.assertEqual(tree(self.home / "Applications" / package.dmg.APPLICATION), tree(self.app))
 
     def test_an_installation_that_exists_is_kept_and_refused_only_after_the_checksum_is_written(self):
-        installed = self.home / "Applications" / APP
+        installed = self.home / "Applications" / package.dmg.APPLICATION
         (installed / "Contents").mkdir(parents=True)
         with self.assertRaises(package.PackagingError):
             self.package(install=True)

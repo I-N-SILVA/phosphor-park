@@ -36,11 +36,11 @@ VERBOSE = False
 
 # project.yml's deployment target and app icon; the icon is compiled with them.
 DEPLOYMENT_TARGET = "15.0"
-APP_ICON = APP / "Resources/AppIcon.icon"
+APP_ICON = APP / "Resources/PhosphorPark.icon"
 ASSET_CATALOG = APP / "Resources/Assets.xcassets"
 # What actool writes for the app icon: the catalog, the legacy icon file, and the
 # Info.plist keys (CFBundleIconFile, CFBundleIconName) that name them.
-APP_ICON_OUTPUTS = ("Assets.car", "AppIcon.icns")
+APP_ICON_OUTPUTS = ("Assets.car", "PhosphorPark.icns")
 APP_ICON_PLIST = "partial-info.plist"
 
 
@@ -128,7 +128,7 @@ def compile_app_icon(output):
     output.mkdir(parents=True, exist_ok=True)
     run(["xcrun", "actool", APP_ICON, ASSET_CATALOG, "--compile", output,
          "--output-format", "human-readable-text", "--notices", "--warnings",
-         "--output-partial-info-plist", output / APP_ICON_PLIST, "--app-icon", "AppIcon",
+         "--output-partial-info-plist", output / APP_ICON_PLIST, "--app-icon", APP_ICON.stem,
          "--enable-on-demand-resources", "NO", "--development-region", "en", "--target-device", "mac",
          "--minimum-deployment-target", DEPLOYMENT_TARGET, "--platform", "macosx"], stage="actool")
     missing = [name for name in (*APP_ICON_OUTPUTS, APP_ICON_PLIST) if not (output / name).is_file()]

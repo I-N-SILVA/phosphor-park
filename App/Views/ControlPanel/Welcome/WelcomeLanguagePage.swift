@@ -12,9 +12,9 @@ struct WelcomeLanguagePage: View {
       WelcomeColumn(spacing: compact ? 8 : 10, centered: true) {
         WelcomeHero()
         WelcomePageHeader(
-          title: Text("Welcome to WallpaperMachine"),
+          title: Text("Welcome to Phosphor Park"),
           lead: Text(
-            "Use Steam Workshop wallpapers on your Mac desktop. Choose a language and appearance to start. You can change both later in Settings."
+            "Original live wallpapers for your Mac, with a look for every screen and clear controls for when they move. Choose a language and appearance to start."
           ), alignment: .center)
       }
       languageGroup

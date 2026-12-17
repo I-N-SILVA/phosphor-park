@@ -26,7 +26,7 @@ import unicodedata
 from lib import bundle_contract
 from lib.paths import ROOT
 
-APPLICATION = "WallpaperMachine.app"
+APPLICATION = "Phosphor Park.app"
 APPLICATIONS_LINK = "Applications"
 BUNDLE_IDENTIFIER = bundle_contract.APP_IDENTIFIER
 
@@ -60,7 +60,7 @@ def image_name(version):
 
 
 def volume_name(version):
-    return f"WallpaperMachine {version}"
+    return f"Phosphor Park {version}"
 
 
 # --- .DS_Store --------------------------------------------------------------------

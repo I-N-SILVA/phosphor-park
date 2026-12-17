@@ -15,18 +15,21 @@ extension BridgeStore {
         let slot = Self.activationSlot(displayId: displayID)
         let mainDisplay = CGMainDisplayID()
         var undo: FeaturedWallpaperUndo?
-        try await commands.run(slot: slot, subject: look.id) {
+        let ran = try await commands.run(slot: slot, subject: look.id) {
             try validateFeaturedDisplay(displayID, mainDisplay: mainDisplay)
             let previous = shownWallpaperID(on: displayID)
-            guard previous != look.id else { return }
+            guard previous != look.id || displayTransferSnapshot().held.contains(look.id) else { return }
             try await activateWallpaperAsync(id: look.id, displayId: displayID, origin: .user)
             try validateFeaturedDisplay(displayID, mainDisplay: mainDisplay)
             guard shownWallpaperID(on: displayID) == look.id else {
                 throw WallpaperActionError(message: String(localized: "This look couldn’t be applied. Check the display and try again."))
             }
-            undo = .init(appliedID: look.id, previousID: previous, displayID: displayID,
-                         mainDisplay: mainDisplay, userRevision: commands.userRevision(for: slot))
+            if previous != look.id {
+                undo = .init(appliedID: look.id, previousID: previous, displayID: displayID,
+                             mainDisplay: mainDisplay, userRevision: commands.userRevision(for: slot))
+            }
         }
+        guard ran else { throw CancellationError() }
         return undo
     }
 
@@ -35,7 +38,7 @@ extension BridgeStore {
         guard commands.userRevision(for: slot) == undo.userRevision else {
             throw WallpaperActionError(message: String(localized: "The wallpaper has changed since this look was applied."))
         }
-        try await commands.run(slot: slot, subject: undo.appliedID) {
+        let ran = try await commands.run(slot: slot, subject: undo.appliedID) {
             try validateFeaturedDisplay(undo.displayID, mainDisplay: undo.mainDisplay)
             guard self.shownWallpaperID(on: undo.displayID) == undo.appliedID else {
                 throw WallpaperActionError(message: String(localized: "The wallpaper has changed since this look was applied."))
@@ -49,6 +52,7 @@ extension BridgeStore {
                 throw WallpaperActionError(message: String(localized: "The previous wallpaper couldn’t be restored."))
             }
         }
+        guard ran else { throw CancellationError() }
     }
 
     private func validateFeaturedDisplay(_ displayID: String, mainDisplay: CGDirectDisplayID) throws {
