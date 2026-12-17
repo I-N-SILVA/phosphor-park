@@ -4,7 +4,7 @@
 #   release: patch | minor | major | x.y.z | vx.y.z
 #
 # CI updates project.yml, WallpaperMachine.xcodeproj and CHANGELOG.md, whose new section
-# the release-notes model writes from the commits (secret RELEASE_NOTES_API_KEY), commits
+# the release-notes model writes from the commits (secret OPENAI_API_KEY), commits
 # `chore: bump version to x.y.z`, tags `vx.y.z`, and calls Build for that tag.
 # The call is required: a tag pushed with GITHUB_TOKEN never starts Release itself.
 #
@@ -75,7 +75,7 @@ jobs:
         timeout-minutes: 15
         env:
           TAG: ${{ steps.bump.outputs.tag }}
-          RELEASE_NOTES_API_KEY: ${{ secrets.RELEASE_NOTES_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           # Names the GitHub account behind each commit, for the thanks line.
           RELEASE_NOTES_GITHUB_TOKEN: ${{ github.token }}
           NOTES_FROM: ${{ github.event.inputs.notes_from }}
@@ -160,7 +160,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       tag: ${{ needs.bump.outputs.tag }}
-    # Build reads RELEASE_NOTES_API_KEY for a tag that has no CHANGELOG.md section.
+    # Build reads OPENAI_API_KEY for a tag that has no CHANGELOG.md section.
     secrets: inherit
     permissions:
       contents: write

@@ -12,6 +12,20 @@ A standalone line in a pushed commit message (or squash-merge body) triggers the
 
 Never add a `release:` line unless cutting a release. Never edit versions in `project.yml` by hand.
 
+## Release notes
+
+Set the repository Actions secret `OPENAI_API_KEY` to a project key with access to
+`gpt-6.3-astra`. Version and Build expose it only to the steps that generate notes.
+For local previews, set the same environment variable and run
+`python3 scripts/release_notes.py --ai --tag vX.Y.Z --to HEAD` with the intended version.
+This calls the OpenAI Responses API and incurs API usage. Leave `RELEASE_NOTES_API_BASE`
+unset. The previous gateway key is no longer used.
+
+The script sends the selected commit text to OpenAI and requests structured English,
+Simplified Chinese and Korean notes with storage disabled. It checks translations
+and commit references before writing. A recorded localized section is reused without
+a model call. Failed or incomplete responses stop publication.
+
 ## Hotfix releases
 
 To ship an urgent fix without unreleased commits on `main`:

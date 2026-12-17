@@ -17,30 +17,25 @@ sys.path.insert(0, str(SCRIPTS))
 from lib.notes import commits, languages, model, versions  # noqa: E402
 
 
-def model_reply(text, stop="end_turn"):
-    """A streamed Messages API reply carrying `text`, the way the gateway sends it:
-    a thinking block and a ping first, then the text in several deltas."""
+def model_reply(text, *, completed=True):
+    """Responses API events with reasoning, text deltas and a separate terminal event."""
     events = [
-        {"type": "message_start", "message": {"id": "msg", "role": "assistant", "content": []}},
-        {"type": "ping"},
-        {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": ""}},
-        {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "{\"not\": \"notes\"}"}},
-        {"type": "content_block_stop", "index": 0},
-        {"type": "content_block_start", "index": 1, "content_block": {"type": "text", "text": ""}},
+        {"type": "response.created", "response": {"status": "in_progress"}},
+        {"type": "response.reasoning_summary_text.delta", "delta": "not part of the notes"},
     ]
     step = max(1, len(text) // 3)
-    events += [{"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": text[start:start + step]}}
+    events += [{"type": "response.output_text.delta", "delta": text[start:start + step]}
                for start in range(0, len(text), step)]
-    events += [{"type": "content_block_stop", "index": 1},
-               {"type": "message_delta", "delta": {"stop_reason": stop}},
-               {"type": "message_stop"}]
+    events.append({"type": "response.output_text.done", "text": text})
+    if completed:
+        events.append({"type": "response.completed", "response": {"status": "completed", "error": None}})
     lines = []
     for event in events:
         lines += [f"event: {event['type']}", "data: " + json.dumps(event), ""]
     return lines
 
 
-KEY = {"RELEASE_NOTES_API_KEY": "test-key"}
+KEY = {"OPENAI_API_KEY": "test-key"}
 
 
 def translations(english, chinese, korean):
@@ -77,33 +72,75 @@ class ModelReplyTests(unittest.TestCase):
         notes = model.parse_notes(trilingual(commits=("A1B2C9", "a1b2c3d4", "a1b2c3d"), fixed=[WAKE]), COMMITS)
         self.assertEqual(notes["fixed"][0].commits, (COMMITS[1], COMMITS[0]))
 
+    def test_the_request_uses_the_openai_responses_api(self):
+        url, name, key = model.model_settings(KEY)
+        self.assertEqual((url, name, key), ("https://api.openai.com/v1/responses", "gpt-6.3-astra", "test-key"))
+        with_version = dict(KEY, RELEASE_NOTES_API_BASE="https://api.openai.com/v1/")
+        self.assertEqual(model.model_settings(with_version)[0], url)
+        payload = model.request_payload(name, "commit input")
+        self.assertEqual(payload["model"], name)
+        self.assertEqual(payload["instructions"], model.SYSTEM_PROMPT)
+        self.assertEqual(payload["input"], "commit input")
+        self.assertEqual(payload["max_output_tokens"], model.MAX_TOKENS)
+        self.assertTrue(payload["stream"])
+        self.assertFalse(payload["store"])
+        self.assertNotIn(key, json.dumps(payload))
+        self.assertTrue({"messages", "system", "max_tokens"}.isdisjoint(payload))
+
+    def test_the_output_schema_matches_the_notes_reader(self):
+        fmt = model.request_payload(model.MODEL, "changes")["text"]["format"]
+        self.assertEqual((fmt["type"], fmt["name"], fmt["strict"]), ("json_schema", "release_notes", True))
+        root = fmt["schema"]
+
+        def check_record(record, keys):
+            self.assertEqual(record["type"], "object")
+            self.assertFalse(record["additionalProperties"])
+            self.assertEqual(set(record["required"]), keys)
+            self.assertEqual(set(record["properties"]), keys)
+
+        sections = {name for name, _ in languages.MODEL_SECTIONS}
+        check_record(root, sections | {"summary"})
+        check_record(root["properties"]["summary"], set(languages.BY_CODE))
+        for name in sections:
+            section = root["properties"][name]
+            self.assertEqual(section["type"], "array")
+            check_record(section["items"], set(languages.BY_CODE) | {"commits"})
+            self.assertEqual(section["items"]["properties"]["commits"]["minItems"], 1)
+
+    def test_the_old_key_and_gateway_are_not_reused(self):
+        with self.assertRaisesRegex(versions.NotesError, "OPENAI_API_KEY"):
+            model.model_settings({"RELEASE_NOTES_API_KEY": "old-key"})
+        with self.assertRaisesRegex(versions.NotesError, "RELEASE_NOTES_API_BASE"):
+            model.model_settings(dict(KEY, RELEASE_NOTES_API_BASE="https://old.invalid"))
+
+    def test_valid_json_is_not_published_if_the_stream_breaks(self):
+        lines = model_reply(trilingual(fixed=[WAKE]), completed=False)
+        for extra in ([], ["data: [DONE]"]):
+            with self.subTest(extra=extra), self.assertRaisesRegex(versions.NotesError, "before response.completed"):
+                model.streamed_text(lines + extra)
+
     def test_a_reply_cut_off_at_the_token_limit_stops_the_run(self):
-        with self.assertRaises(versions.NotesError):
-            model.streamed_text(model_reply(trilingual(fixed=[WAKE]), stop="max_tokens"))
+        event = {"type": "response.incomplete", "response": {"incomplete_details": {"reason": "max_output_tokens"}}}
+        with self.assertRaisesRegex(versions.NotesError, "output tokens"):
+            model.streamed_text(model_reply("{}", completed=False) + ["data: " + json.dumps(event)])
 
-    def test_an_error_event_stops_the_run(self):
-        lines = model_reply("")[:6] + ["event: error", 'data: {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}']
-        with self.assertRaisesRegex(versions.NotesError, "Overloaded"):
-            model.streamed_text(lines)
+    def test_refusals_and_api_errors_stop_the_run_without_logging_the_body(self):
+        for kind in ("error", "response.failed", "response.cancelled", "response.incomplete",
+                     "response.refusal.delta", "response.refusal.done"):
+            lines = model_reply("{}", completed=False)
+            lines.append("data: " + json.dumps({"type": kind, "message": "private detail"}))
+            with self.subTest(kind=kind), self.assertRaises(versions.NotesError) as error:
+                model.streamed_text(lines)
+            self.assertNotIn("private detail", str(error.exception))
 
-    def test_an_error_event_says_its_message_else_its_type_else_itself(self):
-        said = {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}
-        typed = {"type": "error", "error": {"type": "overloaded_error"}}
-        bare = {"type": "error", "error": {}}
-        empty = {"type": "error", "error": None}
-        self.assertEqual([model.failure(event) for event in (said, typed, bare, empty)],
-                         ["Overloaded", "overloaded_error", bare, empty])
-
-    def test_the_stream_passes_events_on_until_an_error_event_ends_it(self):
-        stream = model.events(['data: {"type": "ping"}', 'data: {"type": "error", "error": {"type": "overloaded_error"}}'])
-        self.assertEqual(next(stream), {"type": "ping"})
-        with self.assertRaisesRegex(versions.NotesError, r"^The release-notes model failed: overloaded_error$"):
-            next(stream)
-
-    def test_the_gateway_base_may_name_its_api_version(self):
-        self.assertEqual(model.model_settings(KEY)[0], "https://sub2api.moraxcheng.me/v1/messages")
-        with_version = dict(KEY, RELEASE_NOTES_API_BASE="https://gateway.example/v1/")
-        self.assertEqual(model.model_settings(with_version)[0], "https://gateway.example/v1/messages")
+    def test_an_empty_response_or_invalid_stream_cannot_be_published(self):
+        for lines in (model_reply(""), ["data: broken"], ["data: []"], ["data: {}"],
+                      ['data: {"type":"response.output_text.delta","delta":1}'],
+                      ['data: {"type":"response.incomplete","response":"invalid"}'],
+                      ['data: {"type":"response.incomplete","response":{"incomplete_details":true}}'],
+                      ['data: {"type":"response.completed","response":{"status":"failed"}}']):
+            with self.subTest(lines=lines), self.assertRaises(versions.NotesError):
+                model.streamed_text(lines)
 
 
 class Gateway(http.server.BaseHTTPRequestHandler):
@@ -142,24 +179,26 @@ class GatewayTransportTests(unittest.TestCase):
             dict(KEY, RELEASE_NOTES_API_BASE=f"http://127.0.0.1:{server.server_address[1]}"))
 
     def ask(self):
-        return model.streamed_text(model.stream(self.url, self.key, {"model": model.MODEL, "stream": True}))
+        return model.streamed_text(model.stream(self.url, self.key, model.request_payload(model.MODEL, "changes")))
 
     def test_the_reply_streams_back_with_the_headers_the_gateway_needs(self):
         reply = json.dumps({"summary": "", "fixed": ["A crash on wake"]})
         Gateway.reply = (200, "text/event-stream", ("\n".join(model_reply(reply)) + "\n").encode())
         self.assertEqual(self.ask(), reply)
         path, headers, payload = Gateway.requests[0]
-        self.assertEqual(path, "/v1/messages")
+        self.assertEqual(path, "/v1/responses")
         self.assertEqual(payload["stream"], True)
-        # Cloudflare in front of the real gateway refuses urllib's default agent.
-        self.assertEqual((headers["x-api-key"], headers["anthropic-version"], headers["user-agent"]),
-                         ("test-key", "2023-06-01", model.USER_AGENT))
+        self.assertEqual(headers["authorization"], "Bearer test-key")
+        self.assertEqual(headers["user-agent"], model.USER_AGENT)
+        self.assertEqual(headers["accept"], "text/event-stream")
+        self.assertNotIn("anthropic-version", headers)
+        self.assertNotIn("x-api-key", headers)
 
-    def test_a_refusal_carries_the_gateways_own_message(self):
-        Gateway.reply = (401, "application/json",
-                         b'{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}')
-        with self.assertRaisesRegex(versions.NotesError, "HTTP 401.*invalid x-api-key"):
+    def test_unauthorized_responses_do_not_echo_credentials(self):
+        Gateway.reply = (401, "application/json", b'{"error":{"message":"Incorrect API key: test-key"}}')
+        with self.assertRaisesRegex(versions.NotesError, "HTTP 401.*OPENAI_API_KEY") as error:
             self.ask()
+        self.assertNotIn("test-key", str(error.exception))
 
     def test_a_reply_past_the_deadline_stops_the_run(self):
         Gateway.reply = (200, "text/event-stream", ("\n".join(model_reply("{}")) + "\n").encode())
@@ -174,7 +213,7 @@ class GatewayTransportTests(unittest.TestCase):
         # passed on, and the next one, read after the deadline, stops the run.
         Gateway.reply = (200, "text/event-stream", ("\n".join(model_reply("{}")) + "\n").encode())
         now = [0.0]
-        lines = model.stream(self.url, self.key, {"model": model.MODEL, "stream": True})
+        lines = model.stream(self.url, self.key, model.request_payload(model.MODEL, "changes"))
         self.addCleanup(lines.close)
         with mock.patch.object(model, "time", SimpleNamespace(monotonic=lambda: now[0])):
             next(lines)

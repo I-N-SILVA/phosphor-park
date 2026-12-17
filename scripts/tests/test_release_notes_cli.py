@@ -102,7 +102,7 @@ class CommandLineTests(unittest.TestCase):
             "PYTHONUTF8": "1",
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
-            "RELEASE_NOTES_API_KEY": "test-key",
+            "OPENAI_API_KEY": "test-key",
             "RELEASE_NOTES_API_BASE": cls.serve(Gateway),
             "http_proxy": nowhere,
             "https_proxy": nowhere,
@@ -139,7 +139,7 @@ class CommandLineTests(unittest.TestCase):
         received = len(Gateway.requests)
         result = subprocess.run([sys.executable, str(self.root / "scripts" / "release_notes.py"), *argv], cwd=self.root,
                                 env={**self.environment, **environ}, capture_output=True, text=True, encoding="utf-8")
-        prompts = [payload["messages"][0]["content"].partition("\n")[0] for _, _, payload in Gateway.requests[received:]]
+        prompts = [payload["input"].partition("\n")[0] for _, _, payload in Gateway.requests[received:]]
         self.assertEqual(prompts, asks, "What the run asked the model")
         if date.today().isoformat() != self.today:
             self.skipTest("The day changed while the script ran")
@@ -194,7 +194,7 @@ class CommandLineTests(unittest.TestCase):
         for argv, day in ((["--changelog"], History.DAY), (["--release-body", "--changelog"], History.DAY),
                           (["--ai", "--changelog", "--to", "no-such-revision"], self.today)):
             with self.subTest(argv=argv):
-                self.assertEqual(self.script(argv, asks=[], RELEASE_NOTES_API_KEY=""), Run(0, would.format(day)))
+                self.assertEqual(self.script(argv, asks=[], OPENAI_API_KEY=""), Run(0, would.format(day)))
         self.assertEqual(self.written(), UNRELEASED)
 
     def test_a_commit_listing_is_refused_as_a_changelog_section(self):
@@ -227,7 +227,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(self.written(), changelog.CHANGELOG_PREAMBLE + self.heading("0.3.0", "v0.2.0", self.today)
                          + notes + "\n" + earlier)
         path, headers, payload = Gateway.requests[0]
-        self.assertEqual((path, headers["x-api-key"], payload["stream"]), ("/v1/messages", "test-key", True))
+        self.assertEqual((path, headers["authorization"], payload["stream"]), ("/v1/responses", "Bearer test-key", True))
 
     def test_the_version_workflow_starts_the_notes_after_the_tag_it_is_given(self):
         notes = self.model_writes(self.fix, 41)
@@ -276,7 +276,7 @@ class CommandLineTests(unittest.TestCase):
         page = self.page(TRILINGUAL_RECORDED, f"https://github.com/{REPOSITORY}/compare/v0.0.1...v0.2.0")
         for argv in (["--release-body"], ["--tag", "v0.2.0", "--release-body", "--ai"]):
             with self.subTest(argv=argv):
-                self.assertEqual(self.script(argv, asks=[], RELEASE_NOTES_API_KEY=""), Run(0, page))
+                self.assertEqual(self.script(argv, asks=[], OPENAI_API_KEY=""), Run(0, page))
         self.assertEqual(self.written(), recorded)
 
     def test_publishing_a_version_without_a_section_needs_the_model(self):
@@ -325,11 +325,19 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(self.written(), UNRELEASED)
         self.assertFalse(self.output.exists())
 
+    def test_an_interrupted_stream_leaves_the_changelog_untouched(self):
+        reply = model_reply(trilingual(commits=(self.later[:9],), fixed=[LAYERS]), completed=False)
+        Gateway.reply = (200, "text/event-stream", ("\n".join(reply) + "\n").encode())
+        run = self.script(["--tag", "v0.3.0", "--to", "HEAD", "--ai", "--changelog", "--apply"],
+                          asks=[ASKED_FOR_NEXT])
+        self.assertEqual(run.code, 1)
+        self.assertIn("before response.completed", run.stderr)
+        self.assertIsNone(self.written())
+
     def test_an_address_beyond_this_machine_is_never_reached(self):
-        self.beyond = ["CONNECT gateway.invalid:443"]
         run = self.script(["--ai"], asks=[], RELEASE_NOTES_API_BASE="https://gateway.invalid")
         self.assertEqual((run.code, run.stdout), (1, ""))
-        self.assertIn("Could not reach the release-notes model at https://gateway.invalid/v1/messages", run.stderr)
+        self.assertIn("Unset RELEASE_NOTES_API_BASE", run.stderr)
 
 
 if __name__ == "__main__":

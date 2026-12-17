@@ -8,7 +8,7 @@ on:
   check_run:
     types: [completed]
   workflow_run:
-    workflows: [Checks, Claude Code Review, Test]
+    workflows: [Checks, Test]
     types: [completed]
   schedule:
     - cron: '17 * * * *'

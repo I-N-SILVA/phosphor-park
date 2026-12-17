@@ -3,8 +3,8 @@
 
 Two writers read the same input, the commits in the range:
 
-* `--ai` hands them to a language model (Claude Opus behind an Anthropic Messages API
-  gateway; the key comes from RELEASE_NOTES_API_KEY) that writes the same notes in
+* `--ai` uses GPT-6.3 Astra through the OpenAI Responses API. It reads the key from
+  OPENAI_API_KEY and writes the same notes in
   English, Simplified Chinese and Korean, merging related commits and leaving internal
   work out. Releases always use it. A reply missing any language is refused.
 * Without it the commits are listed in English, grouped by the `type(scope): subject`
@@ -68,8 +68,7 @@ from lib.notes.commits import (
 from lib.notes.contributors import AuthorDirectory, outside_contributors
 from lib.notes.languages import ENGLISH, LANGUAGES, MODEL_SECTIONS, require_translations
 from lib.notes.model import (
-    API_KEY_VARIABLE, MAX_TOKENS, SYSTEM_PROMPT, empty_notes, model_prompt, model_settings, parse_notes, stream,
-    streamed_text)
+    API_KEY_VARIABLE, empty_notes, model_prompt, model_settings, parse_notes, request_payload, stream, streamed_text)
 from lib.notes.versions import NotesError, display_version, version_key
 from lib.paths import PROJECT_YML, ROOT
 
@@ -365,13 +364,7 @@ def write_with_model(release, sources=Sources()):
         return render_model_notes(empty_notes(), release, additions)
     additions = additions._replace(thanks=sources.thanks(release, available))
     url, model, key = model_settings(sources.environ)
-    payload = {
-        "model": model,
-        "max_tokens": MAX_TOKENS,
-        "stream": True,
-        "system": SYSTEM_PROMPT,
-        "messages": [{"role": "user", "content": model_prompt(release.version, release.previous, entries)}],
-    }
+    payload = request_payload(model, model_prompt(release.version, release.previous, entries))
     text = streamed_text((sources.transport or stream)(url, key, payload))
     return render_model_notes(parse_notes(text, available), release, additions)
 

@@ -134,7 +134,7 @@ jobs:
         # Source history missing required translations fails.
         env:
           TAG: ${{ inputs.tag }}
-          RELEASE_NOTES_API_KEY: ${{ secrets.RELEASE_NOTES_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           # Names the GitHub account behind each commit, for the thanks line.
           RELEASE_NOTES_GITHUB_TOKEN: ${{ github.token }}
         run: |

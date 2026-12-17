@@ -177,15 +177,6 @@ Python script tests on Linux, a minute or two, the same as
 weekly and on demand, not on pull requests. The native gate does not run on pull
 requests either: run `python3 scripts/test.py` locally, or the Test workflow by hand.
 
-Claude Code runs on the Claude account of `fzlzjerry`, so only that account wakes
-it; events from anyone else, including re-runs, are skipped. A same-repository PR
-is reviewed (`.github/workflows/claude-code-review.yml`, inline comments) when
-`fzlzjerry` opens it or pushes to it. Any other PR, a fork PR included, gets that
-review when `fzlzjerry` adds the `claude-review` label; the review never checks
-out or runs the PR's code, and the label is removed afterwards so it can be added
-again for new commits. A `@claude` mention by `fzlzjerry` in an issue or a comment
-runs `.github/workflows/claude.yml`.
-
 ## Automated contributors
 
 Agents working in this repository must follow [AGENTS.md](AGENTS.md) in addition

@@ -392,9 +392,9 @@ class ModelRangeTests(unittest.TestCase):
         self.assertIn(f"### 简体中文\n\n#### 问题修复\n\n- 图层保持原位{self.links}\n", body)
         self.assertIn(f"### 한국어\n\n#### 버그 수정\n\n- 레이어가 제자리에 유지됨{self.links}\n", body)
         url, key, payload = self.reply.requests[0]
-        prompt = payload["messages"][0]["content"]
+        prompt = payload["input"]
         self.assertEqual((url, key, payload["model"], payload["stream"]),
-                         ("https://sub2api.moraxcheng.me/v1/messages", "test-key", model.MODEL, True))
+                         ("https://api.openai.com/v1/responses", "test-key", model.MODEL, True))
         self.assertIn("2 commits since v0.1.0", prompt)
         self.assertIn(f"* {self.short} fix(scene): keep layers in place\n", prompt, "The model cites the hash it is shown")
         self.assertIn("Parallax no longer pushes the planet out of frame.", prompt)
@@ -410,17 +410,17 @@ class ModelRangeTests(unittest.TestCase):
 
     def test_only_a_feature_release_asks_for_highlights(self):
         self.write()
-        self.assertIn("This is a feature release", self.reply.requests[0][2]["messages"][0]["content"])
+        self.assertIn("This is a feature release", self.reply.requests[0][2]["input"])
         release_notes.write_with_model(commits.Release("0.1.1", "v0.1.0", "HEAD", REPOSITORY),
                                        release_notes.Sources(self.root, self.reply, KEY))
-        self.assertIn("This is a patch release", self.reply.requests[1][2]["messages"][0]["content"])
+        self.assertIn("This is a patch release", self.reply.requests[1][2]["input"])
 
     def test_a_patch_replacing_an_unpublished_feature_release_asks_for_highlights(self):
         # 0.2.0 was tagged but never published: 0.2.1's notes start at 0.1.0 and are the
         # first anyone reads of 0.2.
         release_notes.write_with_model(commits.Release("0.2.1", "v0.1.0", "HEAD", REPOSITORY),
                                        release_notes.Sources(self.root, self.reply, KEY))
-        self.assertIn("This is a feature release", self.reply.requests[0][2]["messages"][0]["content"])
+        self.assertIn("This is a feature release", self.reply.requests[0][2]["input"])
 
     def test_a_developer_note_is_printed_as_written_in_every_language(self):
         notes_dir = self.root / release_notes.DEVELOPER_NOTES
@@ -436,7 +436,7 @@ class ModelRangeTests(unittest.TestCase):
                       "#### Bug Fixes", notes)
         self.assertIn("### 简体中文\n\n#### 开发者的话\n\n抱歉。\n\n我们会多测试。\n\n#### 问题修复", notes)
         self.assertIn("### 한국어\n\n#### 개발자의 말\n\n죄송합니다.\n\n더 많이 테스트하겠습니다.\n\n#### 버그 수정", notes)
-        self.assertNotIn("Sorry", self.reply.requests[-1][2]["messages"][0]["content"], "The model never sees the note")
+        self.assertNotIn("Sorry", self.reply.requests[-1][2]["input"], "The model never sees the note")
         changelog.Changelog.parse(commits.Release("0.2.0").section("2026-01-01", notes)).require_bundled(root=self.root)
         page = release_notes.release_body(notes, commits.Release("0.2.0", repo=REPOSITORY)).split(changelog.NOTES_END)[0]
         self.assertIn("#### A note from the developer\n\nSorry about this bug.", page)
@@ -531,7 +531,7 @@ class ModelRangeTests(unittest.TestCase):
             "---------", "", "Co-authored-by: Claude <noreply@anthropic.com>",
         ]))
         self.write()
-        prompt = self.reply.requests[0][2]["messages"][0]["content"]
+        prompt = self.reply.requests[0][2]["input"]
         self.assertIn("\n    * feat(playlists): rotate each display's wallpaper\n", prompt)
         self.assertIn("\n    * feat(workshop): find and install updates\n      Update all downloads the new versions.\n",
                       prompt)
@@ -561,7 +561,7 @@ class ModelRangeTests(unittest.TestCase):
         self.assertEqual(self.reply.requests, [])
 
     def test_a_missing_key_stops_before_any_request(self):
-        with self.assertRaisesRegex(versions.NotesError, "RELEASE_NOTES_API_KEY"):
+        with self.assertRaisesRegex(versions.NotesError, "OPENAI_API_KEY"):
             self.write(environ={})
         self.assertEqual(self.reply.requests, [])
 
@@ -886,7 +886,7 @@ class ThanksRangeTests(unittest.TestCase):
         self.assertTrue(blocks["english"].rstrip().endswith(f"Thanks to {mention} for contributing to this release."))
         self.assertTrue(blocks["chinese"].rstrip().endswith(f"感谢 {mention} 为本版本做出的贡献。"))
         self.assertTrue(blocks["korean"].rstrip().endswith(f"이번 릴리스에 기여해 주신 {mention} 님께 감사드립니다."))
-        self.assertNotIn("contributor", reply.requests[0][2]["messages"][0]["content"].lower(),
+        self.assertNotIn("contributor", reply.requests[0][2]["input"].lower(),
                          "The script writes the thanks; the model is not asked to")
         changelog.require_localized_notes(body, "0.2.0")
         page = release_notes.release_body(body, commits.Release("0.2.0", repo=REPOSITORY))
