@@ -311,11 +311,20 @@ private struct StatusPanelNowPlaying: View {
               .lineLimit(2)
               .fixedSize(horizontal: false, vertical: true)
           }
-          Text(verbatim: panel.stateLine)
-            .font(.system(size: 11.5))
-            .foregroundStyle(theme.surface.onGlass.color)
-            .lineLimit(3)
-            .fixedSize(horizontal: false, vertical: true)
+          HStack(spacing: 5) {
+            Image("PipTray")
+              .renderingMode(.template)
+              .resizable()
+              .aspectRatio(contentMode: .fit)
+              .frame(width: 12, height: 12)
+              .foregroundStyle(pipTint(for: panel.state))
+              .accessibilityHidden(true)
+            Text(verbatim: panel.stateLine)
+              .font(.system(size: 11.5))
+              .foregroundStyle(theme.surface.onGlass.color)
+              .lineLimit(3)
+              .fixedSize(horizontal: false, vertical: true)
+          }
           if let display = panel.displayID, panel.playlist != nil || !panel.savedPlaylists.isEmpty {
             StatusPanelPlaylistBadge(display: display, badge: panel.playlist, plans: panel.savedPlaylists)
           }
@@ -334,6 +343,14 @@ private struct StatusPanelNowPlaying: View {
           .accessibilityAddTraits(panel.isFavorite ? .isSelected : [])
         }
       }
+    }
+  }
+
+  private func pipTint(for state: StatusPanelModel.State) -> Color {
+    switch state {
+    case .playing: theme.accent.accent.color
+    case .held: Color(red: 0.95, green: 0.66, blue: 0.35)
+    case .paused, .empty, .switching, .unavailable: theme.surface.onGlass.color.opacity(0.65)
     }
   }
 }

@@ -3,7 +3,7 @@ import AVFoundation
 import SwiftUI
 
 /// The Phosphor Park CRT showcase sits at the top of the library alongside the full collection.
-/// Motion runs only on request so the shelf stays quiet and predictable on battery.
+/// Motion and audio stay quiet by default so the shelf remains calm and predictable on battery.
 struct AfterHoursShelf: View {
     @Environment(PanelController.self) private var controller
     @Environment(\.panelTheme) private var theme
@@ -12,6 +12,8 @@ struct AfterHoursShelf: View {
     @State private var expanded = true
     @State private var showsMotion = false
     @State private var previewBatteryStill = false
+    @State private var showsDesktopOverlay = false
+    @State private var isAudioEnabled = false
     @State private var isWorking = false
     @State private var undo: FeaturedWallpaperUndo?
     @State private var message: String?
@@ -83,6 +85,14 @@ struct AfterHoursShelf: View {
         }
     }
 
+    private var pipStatusTint: Color {
+        if isPlayingMotion || isActiveOnSelectedDisplay { return theme.accent.accent.color }
+        if previewBatteryStill || (controller.playbackSettings.batteryMode == .pause && controller.playbackSettings.onBatteryPower) {
+            return phosphorAmber
+        }
+        return theme.surface.muted.color
+    }
+
     private var headerBar: some View {
         Button {
             if reduceMotion {
@@ -105,9 +115,12 @@ struct AfterHoursShelf: View {
                     .background(theme.surface.text.color.opacity(0.06), in: Capsule())
                 Spacer()
                 HStack(spacing: 5) {
-                    Circle()
-                        .fill(theme.accent.accent.color)
-                        .frame(width: 6, height: 6)
+                    Image("PipTray")
+                        .renderingMode(.template)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 12, height: 12)
+                        .foregroundStyle(pipStatusTint)
                     Text(verbatim: "PHOSPHOR PARK")
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .tracking(0.6)
@@ -124,11 +137,17 @@ struct AfterHoursShelf: View {
 
     private func stageMonitor(width: CGFloat, height: CGFloat) -> some View {
         let screenShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-        return VStack(spacing: 0) {
+        return VStack(spacing: 5) {
             ZStack {
                 artwork
                     .frame(width: width, height: height)
                     .clipShape(screenShape)
+                if showsDesktopOverlay {
+                    DesktopLegibilityOverlay()
+                        .clipShape(screenShape)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 CRTScanlineOverlay()
                     .clipShape(screenShape)
                     .allowsHitTesting(false)
@@ -162,27 +181,48 @@ struct AfterHoursShelf: View {
                 stageStatusPill.padding(7)
             }
             .overlay(alignment: .bottomTrailing) {
-                Button {
-                    if previewBatteryStill {
-                        previewBatteryStill = false
-                        showsMotion = true
-                    } else {
-                        showsMotion.toggle()
-                    }
-                } label: {
-                    Image(systemName: isPlayingMotion ? "pause.fill" : "play.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(warmPlastic)
-                        .frame(width: 24, height: 24)
-                        .background(.black.opacity(0.72), in: Circle())
-                        .overlay {
-                            Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
+                HStack(spacing: 5) {
+                    if isPlayingMotion {
+                        Button {
+                            isAudioEnabled.toggle()
+                        } label: {
+                            Image(systemName: isAudioEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(isAudioEnabled ? theme.accent.accent.color : warmPlastic)
+                                .frame(width: 22, height: 22)
+                                .background(.black.opacity(0.72), in: Circle())
+                                .overlay {
+                                    Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
+                                }
                         }
+                        .buttonStyle(.plain)
+                        .help(Text("Toggle preview audio"))
+                    }
+                    Button {
+                        if previewBatteryStill {
+                            previewBatteryStill = false
+                            showsMotion = true
+                        } else {
+                            showsMotion.toggle()
+                        }
+                    } label: {
+                        Image(systemName: isPlayingMotion ? "pause.fill" : "play.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(warmPlastic)
+                            .frame(width: 24, height: 24)
+                            .background(.black.opacity(0.72), in: Circle())
+                            .overlay {
+                                Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.75)
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .help(Text("Preview the motion or the matching still."))
                 }
-                .buttonStyle(.plain)
-                .help(Text("Preview the motion or the matching still."))
                 .padding(7)
             }
+
+            telemetryBezelStrip
+                .frame(width: width)
         }
         .padding(6)
         .background(bezelInk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -191,6 +231,39 @@ struct AfterHoursShelf: View {
                 .strokeBorder(theme.accent.accent.color.opacity(isPlayingMotion ? 0.45 : 0.18), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+    }
+
+    private var telemetryBezelStrip: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let clock = context.date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+            let powerCode = controller.playbackSettings.onBatteryPower ? "BATT" : "AC"
+            HStack(spacing: 6) {
+                Text(verbatim: "\(clock) · \(powerCode) · CH \(look.channelCode)")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(warmPlastic.opacity(0.75))
+                Spacer()
+                Button {
+                    showsDesktopOverlay.toggle()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "menubar.rectangle")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text("Desktop")
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    }
+                    .foregroundStyle(showsDesktopOverlay ? .black : warmPlastic.opacity(0.85))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        showsDesktopOverlay ? theme.accent.accent.color : .white.opacity(0.10),
+                        in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    )
+                }
+                .buttonStyle(.plain)
+                .help(Text("Preview desktop icons and menu bar over this look."))
+            }
+            .padding(.horizontal, 4)
+        }
     }
 
     private var isPlayingMotion: Bool {
@@ -228,6 +301,7 @@ struct AfterHoursShelf: View {
                 .foregroundStyle(theme.surface.muted.color)
                 .lineLimit(1)
             displayDesk
+            deskPairingBar
             actions
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -296,9 +370,52 @@ struct AfterHoursShelf: View {
         }
     }
 
+    private var deskPairingBar: some View {
+        let mode = controller.playbackSettings.batteryMode
+        let nextMode: BridgeBatteryMode = switch mode {
+        case .pause: .reducedQuality
+        case .reducedQuality: .keepRunning
+        case .keepRunning: .pause
+        }
+        let modeLabel: LocalizedStringKey = switch mode {
+        case .pause: "Rest as still"
+        case .reducedQuality: "Lower motion"
+        case .keepRunning: "Keep live"
+        }
+        return HStack(spacing: 6) {
+            Text("On battery:")
+                .font(.panel(.caption))
+                .foregroundStyle(theme.surface.muted.color)
+            Button {
+                run {
+                    try await controller.setBatteryMode(nextMode)
+                    message = switch nextMode {
+                    case .pause: String(localized: "Wallpaper playback will pause on battery.")
+                    case .reducedQuality: String(localized: "Wallpaper playback will reduce quality on battery.")
+                    case .keepRunning: String(localized: "Wallpaper playback will keep running on battery.")
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(mode == .pause ? phosphorAmber : theme.accent.accent.color)
+                        .frame(width: 5, height: 5)
+                    Text(modeLabel)
+                        .font(.panel(.caption))
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(theme.surface.text.color.opacity(0.06), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(isWorking)
+            .help(Text("Cycle what happens when this Mac switches to battery."))
+        }
+    }
+
     @ViewBuilder private var artwork: some View {
         if isPlayingMotion, let video = look.resource(named: "loop.mp4") {
-            AfterHoursMotionPreview(url: video).id(look)
+            AfterHoursMotionPreview(url: video, isMuted: !isAudioEnabled).id(look)
                 .accessibilityHidden(true)
         } else if let stillImage = thumbnails[look] {
             Image(nsImage: stillImage).resizable().scaledToFill().accessibilityHidden(true)
@@ -519,6 +636,49 @@ private struct LookDeckCard: View {
     }
 }
 
+private struct DesktopLegibilityOverlay: View {
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            HStack(spacing: 5) {
+                Image(systemName: "apple.logo")
+                    .font(.system(size: 7))
+                Text(verbatim: "Finder")
+                    .font(.system(size: 7, weight: .semibold))
+                Spacer()
+                Image(systemName: "wifi")
+                    .font(.system(size: 6.5))
+                Image(systemName: "battery.75percent")
+                    .font(.system(size: 7))
+            }
+            .foregroundStyle(.white.opacity(0.88))
+            .padding(.horizontal, 6)
+            .frame(height: 13)
+            .background(.black.opacity(0.32))
+
+            Spacer()
+
+            VStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    VStack(spacing: 2) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(.white.opacity(0.24))
+                            .frame(width: 14, height: 16)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .strokeBorder(.white.opacity(0.35), lineWidth: 0.5)
+                            }
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(.white.opacity(0.68))
+                            .frame(width: index == 1 ? 16 : 12, height: 2.5)
+                    }
+                }
+            }
+            .padding(.trailing, 8)
+            .padding(.bottom, 12)
+        }
+    }
+}
+
 private struct CRTScanlineOverlay: View {
     var body: some View {
         Canvas { context, size in
@@ -536,12 +696,15 @@ private struct CRTScanlineOverlay: View {
 
 private struct AfterHoursMotionPreview: NSViewRepresentable {
     let url: URL
+    let isMuted: Bool
 
     func makeNSView(context: Context) -> PreviewSurface {
-        PreviewSurface(url: url)
+        PreviewSurface(url: url, isMuted: isMuted)
     }
 
-    func updateNSView(_ view: PreviewSurface, context: Context) {}
+    func updateNSView(_ view: PreviewSurface, context: Context) {
+        view.player.isMuted = isMuted
+    }
 
     static func dismantleNSView(_ view: PreviewSurface, coordinator: ()) {
         view.player.pause()
@@ -551,13 +714,13 @@ private struct AfterHoursMotionPreview: NSViewRepresentable {
         let player = AVQueuePlayer()
         private var looper: AVPlayerLooper?
 
-        init(url: URL) {
+        init(url: URL, isMuted: Bool) {
             super.init(frame: .zero)
             wantsLayer = true
             let videoLayer = AVPlayerLayer(player: player)
             videoLayer.videoGravity = .resizeAspectFill
             layer = videoLayer
-            player.isMuted = true
+            player.isMuted = isMuted
             looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
             player.play()
         }
