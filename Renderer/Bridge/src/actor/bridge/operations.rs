@@ -93,20 +93,58 @@ impl<E: EngineFacade> ReconcileWork<E> {
         self.activation_inputs(displays).build().map(|_| ())
     }
 
+    fn planned_scenes(
+        &self,
+        displays: &[DisplaySnapshotEntry],
+        windows: &[wallpaper_core::SceneWindowEntry],
+        library_refresh: bool,
+    ) -> Result<(Vec<SceneDesc>, Vec<String>), BridgeError> {
+        if self.unloaded {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let inputs = self.activation_inputs(displays);
+        if library_refresh {
+            // Existing windows already include transient gain and frame limits.
+            let scenes = inputs.including_running_scenes(windows, |scene| self.overlay.scene(scene))?;
+            return Ok(scenes.into_iter().unzip());
+        }
+        Ok(inputs.build_owned()?.into_iter()
+            .map(|(scene, owner)| (self.overlay.scene(scene), owner))
+            .unzip())
+    }
+
+    fn retained_windows(
+        &self,
+        scenes: &[SceneDesc],
+        owners: &[String],
+        windows: &[wallpaper_core::SceneWindowEntry],
+    ) -> Vec<(SceneHandle, u64)> {
+        scenes.iter().zip(owners)
+            .filter(|(_, owner)| !self.models.contains_key(*owner))
+            .filter_map(|(scene, _)| windows.iter().find(|window| {
+                !window.parked && window.display_id == scene.display.display_id
+            }))
+            .map(|window| (window.handle, window.load_id))
+            .collect()
+    }
+
     async fn run(self) -> Result<Vec<SceneDesc>, BridgeError> {
+        self.run_with_inventory(false).await
+    }
+
+    async fn run_with_inventory(self, library_refresh: bool) -> Result<Vec<SceneDesc>, BridgeError> {
         // Inventory and the authoritative plan belong to actual worker entry,
         // independently from Apply's earlier, always-required prediction.
         let displays = self.engine.display_snapshot();
-        let owned = if self.unloaded {
-            Vec::new()
+        let windows = self.engine.scene_windows();
+        let (scenes, owners) = self.planned_scenes(&displays, &windows, library_refresh)?;
+        let retain = if library_refresh {
+            self.retained_windows(&scenes, &owners, &windows)
         } else {
-            self.activation_inputs(&displays).build_owned()?
+            Vec::new()
         };
-        let (scenes, owners): (Vec<_>, Vec<_>) = owned
-            .into_iter()
-            .map(|(scene, owner)| (self.overlay.scene(scene), owner))
-            .unzip();
-        let awaiting = displays_awaiting_first_frame(&displays, &self.engine.scene_windows(), &scenes);
+        let awaiting = displays_awaiting_first_frame(&displays, &windows, &scenes);
+        drop(windows);
         let openings = owners
             .iter()
             .zip(&scenes)
@@ -127,7 +165,7 @@ impl<E: EngineFacade> ReconcileWork<E> {
         // alive until every subsequent operation-layer poststep has succeeded.
         let results = self
             .engine
-            .reconcile_scenes(scenes.clone())
+            .reconcile_retaining(scenes.clone(), retain)
             .await
             .map_err(engine_error)?;
         for (scene, owner) in scenes.iter().zip(&owners) {
@@ -152,33 +190,40 @@ impl<E: EngineFacade> ReconcileWork<E> {
             )
             .await
             .map_err(engine_error)?;
-            let override_scale = self
-                .wallpapers
-                .get(owner)
-                .and_then(|config| config.render_scale);
-            let scale = self
-                .app
-                .effective_render_scale_for_wallpaper(override_scale, self.quality_in_force);
-            let was_reduced = self
-                .reduced_scale_displays
-                .lock()
-                .is_ok_and(|reduced| reduced.contains(&scene.display.display_id));
-            if scale < 1.0 || was_reduced {
-                self.engine
-                    .set_render_scale(result.handle, scale)
-                    .await
-                    .map_err(engine_error)?;
-                if let Ok(mut reduced) = self.reduced_scale_displays.lock() {
-                    if scale < 1.0 {
-                        reduced.insert(scene.display.display_id);
-                    } else {
-                        reduced.remove(&scene.display.display_id);
-                    }
-                }
-            }
+            self.apply_render_scale(owner, scene.display.display_id, result.handle).await?;
         }
         ticket.succeed();
         Ok(scenes)
+    }
+
+    async fn apply_render_scale(
+        &self, owner: &str, display_id: u32, handle: SceneHandle,
+    ) -> Result<(), BridgeError> {
+        let override_scale = self
+            .wallpapers
+            .get(owner)
+            .and_then(|config| config.render_scale);
+        let scale = self
+            .app
+            .effective_render_scale_for_wallpaper(override_scale, self.quality_in_force);
+        let was_reduced = self
+            .reduced_scale_displays
+            .lock()
+            .is_ok_and(|reduced| reduced.contains(&display_id));
+        if scale < 1.0 || was_reduced {
+            self.engine
+                .set_render_scale(handle, scale)
+                .await
+                .map_err(engine_error)?;
+            if let Ok(mut reduced) = self.reduced_scale_displays.lock() {
+                if scale < 1.0 {
+                    reduced.insert(display_id);
+                } else {
+                    reduced.remove(&display_id);
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -432,6 +477,24 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
             .await?;
         self.align_live_pause_with_policy().await;
         Ok(scenes)
+    }
+
+    /// A failed rebuild can leave the new assignment paired with the old
+    /// renderer. Bypass the assignment shortcut for this scan so Core can
+    /// compare against its actual runtime. Other operations use normal routing.
+    pub(super) async fn refresh_assigned_projects(&mut self) -> Result<(), BridgeError> {
+        if self.operation_unloaded() || self.operation_engine().display_snapshot().is_empty() {
+            return Ok(());
+        }
+        self.load_wallpapers()?;
+        let work = self.capture_reconcile_work(
+            self.operation_app().clone(),
+            self.operation_wallpapers().clone(),
+            false,
+        );
+        let scenes = work.run_with_inventory(true).await?;
+        self.align_live_pause_with_policy().await;
+        self.publish_operation_scenes(&scenes).await
     }
 
     pub(super) async fn reconcile_configured_operation(&mut self) -> Result<(), BridgeError> {

@@ -101,6 +101,9 @@ pub struct BridgeActor<E: EngineFacade> {
     pub state: BridgeActorState,
     operation_state: operations::OperationState,
     pending_audio_changes: HashSet<String>,
+    /// A scan succeeded but the displays did not take its new inputs. Retry
+    /// on a later scan, only for projects that are still assigned.
+    pending_project_refresh: Vec<String>,
     #[allow(dead_code)]
     pub engine: E,
     #[allow(dead_code)]
@@ -172,6 +175,7 @@ pub(super) fn assemble_actor<E: EngineFacade>(
         state,
         operation_state: operations::OperationState::default(),
         pending_audio_changes: HashSet::new(),
+        pending_project_refresh: Vec::new(),
         engine,
         config_store,
         launch_at_login,
@@ -1833,6 +1837,18 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
         }
     }
 
+    /// Use the same scene list for audio registration, demand and diagnostics.
+    /// Consult the windows only when a running project has disappeared.
+    fn audio_scenes(&self, inputs: &ActivationInputs<'_>) -> Result<Vec<SceneDesc>, BridgeError> {
+        let missing = self.state.active_wallpaper_ids.iter().any(|id| !inputs.project_models.contains_key(id));
+        if inputs.library.is_none() || !missing {
+            return inputs.build();
+        }
+        let windows = self.engine.scene_windows();
+        Ok(inputs.including_running_scenes(&windows, std::convert::identity)?
+            .into_iter().map(|(scene, _)| scene).collect())
+    }
+
     /// System audio capture only needs to run while something that is actually
     /// presenting consumes it. Volume and mute are separate controls: silencing
     /// a wallpaper does not switch off its audio response, and an
@@ -1849,7 +1865,7 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
         let external_consumers =
             web_audio_consumers(&inputs, &self.state.web_audio_subscribers) > 0
                 || lock_screen_audio;
-        let Ok(scenes) = inputs.build() else {
+        let Ok(scenes) = self.audio_scenes(&inputs) else {
             // Without a resolvable scene list, fall back to the coarse global
             // condition rather than guessing that nothing consumes audio.
             return AudioCaptureDemand {
@@ -1871,10 +1887,8 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
 
     async fn sync_audio_capture(&self, handles: Vec<SceneHandle>) -> Result<(), BridgeError> {
         let displays = self.engine.display_snapshot();
-        let scenes = self
-            .activation_inputs(&displays, self.playback_paused())
-            .build()
-            .unwrap_or_default();
+        let inputs = self.activation_inputs(&displays, self.playback_paused());
+        let scenes = self.audio_scenes(&inputs).unwrap_or_default();
         let mut first_error = None;
         for handle in handles {
             let Some(display_id) = displays
@@ -1907,7 +1921,7 @@ impl<E: EngineFacade + Clone> BridgeActor<E> {
     fn audio_consumer_count(&self) -> u32 {
         let displays = self.engine.display_snapshot();
         let inputs = self.activation_inputs(&displays, self.playback_paused());
-        let Ok(scenes) = inputs.build() else {
+        let Ok(scenes) = self.audio_scenes(&inputs) else {
             return 0;
         };
         let scene_consumers = scenes
@@ -2443,18 +2457,25 @@ impl<E: EngineFacade + Clone> Message<RefreshLibrary> for BridgeActor<E> {
         _msg: RefreshLibrary,
         _ctx: &mut Context<Self, Self::Reply>,
     ) -> Self::Reply {
-        let shown = self.state.configured_project_models(&self.state.app_config);
+        let scanned = self.state.library_scanned;
+        let previous = self.state.configured_project_models(&self.state.app_config);
         self.refresh_library()?;
-        // A running scene was opened from the manifest read before. When that
-        // manifest was rewritten (a reinstall that adds a preset's colour
-        // options, an edited project file), what is saved now describes another
-        // scene, and nothing else would tell the one on screen.
-        let rewritten = shown
-            .iter()
-            .any(|(id, model)| self.state.project_models.get(id).is_some_and(|read| read != model));
-        if rewritten && let Err(error) = self.reconcile_configured_operation().await {
-            // The library did refresh; the scene keeps what it showed.
-            log::warn!("could not show a rewritten project on its running scene: {}", error.message());
+        // A running scene can outlive its manifest while a preset is being
+        // replaced. Leave it alone during the gap and compare from the new
+        // side when it returns. Initial activation belongs to bootstrap.
+        let mut changed = self.state.configured_ids();
+        changed.retain(|id| {
+            self.state.project_models.get(id).is_some_and(|model| {
+                self.pending_project_refresh.contains(id)
+                    || previous.get(id).map_or(scanned, |old| old != model)
+            })
+        });
+        self.pending_project_refresh = changed;
+        if !self.pending_project_refresh.is_empty() {
+            match self.refresh_assigned_projects().await {
+                Ok(()) => self.pending_project_refresh.clear(),
+                Err(error) => log::warn!("could not show a rewritten project on its running scene: {}", error.message()),
+            }
         }
         self.invalidate_operations();
         Ok(self.all_snapshots())

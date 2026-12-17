@@ -698,3 +698,188 @@ async fn a_running_scene_takes_the_defaults_of_a_manifest_rewritten_under_it() {
     assert_eq!((shown.lut.as_str(), shown.lut_strength), ("amber", 100.0));
     assert!(h.options(id).await.unwrap().rows.iter().all(|row| !row.modified && !row.staged));
 }
+
+#[tokio::test]
+async fn a_returning_preset_replaces_the_colours_of_the_scene_that_kept_drawing() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    let id = "100";
+    h.running_on_display(id, SCENE).await;
+    std::fs::create_dir_all(h.paths.steam_workshop_root()).unwrap();
+    // A scan between the old installation leaving and the new one arriving
+    // no longer has the previous model, but the renderer still has the scene.
+    let before = engine.reconcile_call_count();
+    h.bridge.refresh_library().await.unwrap();
+    assert_eq!(engine.reconcile_call_count(), before);
+    install_preset(&h.paths, id, SCENE, serde_json::json!({"wec_e": true, "wec_hue": 0}));
+    h.bridge.refresh_library().await.unwrap();
+    let request = h.bridge.wallpaper_preview(id.into(), "7".into(), vec![], vec![]).await.unwrap();
+    let preview = request.engine_options.unwrap();
+    assert_eq!((preview.color_enabled, preview.hue_shift), (true, 0.0));
+    let shown = &engine.rendered_scenes()[0].user_options;
+    assert_eq!((shown.color_enabled, shown.hue), (true, 0.0));
+}
+
+#[tokio::test]
+async fn a_failed_preset_refresh_retries_on_the_next_scan_and_then_stops() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    let id = "100";
+    h.running_on_display(id, SCENE).await;
+    install_preset(&h.paths, id, SCENE, serde_json::json!({"wec_e": true, "wec_hue": 0}));
+    engine.fail_reconcile_with("display change while installing");
+    h.bridge.refresh_library().await.unwrap();
+    engine.clear_reconcile_failure();
+    // Core records the requested assignment before opening the renderer.
+    // After a failed rebuild the handle can still refer to the old scene.
+    let mut assigned = engine.rendered_scenes();
+    assigned[0].user_options.color_enabled = true;
+    assigned[0].user_options.hue = 0.0;
+    engine.set_snapshot(running(&assigned));
+    let calls = engine.reconcile_call_count();
+    h.bridge.refresh_library().await.unwrap();
+    assert_eq!(engine.reconcile_call_count(), calls + 1);
+    let shown = &engine.rendered_scenes()[0].user_options;
+    assert_eq!((shown.color_enabled, shown.hue), (true, 0.0));
+    engine.set_snapshot(running(&engine.rendered_scenes()));
+    h.bridge.refresh_library().await.unwrap();
+    assert_eq!(engine.reconcile_call_count(), calls + 1);
+}
+
+fn live_windows(scenes: &[wallpaper_core::project::SceneDesc]) -> Vec<wallpaper_core::SceneWindowEntry> {
+    running(scenes).into_iter().zip(scenes).map(|(display, scene)| wallpaper_core::SceneWindowEntry {
+        display_id: scene.display.display_id,
+        handle: display.handle.unwrap(),
+        load_id: 1,
+        desc: scene.clone(),
+        window_number: None,
+        parked: false,
+        ready: true,
+    }).collect()
+}
+
+async fn two_running_presets(h: &Harness) {
+    use crate::BridgeDisplayMode;
+
+    h.engine.set_snapshot(vec![identified_display(7), identified_display(8), identified_display(9)]);
+    for id in ["100", "200"] {
+        install_preset(&h.paths, id, SCENE, serde_json::json!({"wec_e": true, "wec_hue": 72}));
+    }
+    h.bridge.refresh_library().await.unwrap();
+    for (id, display) in [("100", "7"), ("200", "8")] {
+        h.bridge.set_display_config_enabled(id.into(), display.into(), true).await.unwrap();
+        h.bridge.apply_wallpaper_options(id.into(), true).await.unwrap();
+    }
+    h.bridge.set_display_mode("9".into(), BridgeDisplayMode::Mirror).await.unwrap();
+    h.bridge.set_mirror_target("9".into(), "8".into()).await.unwrap();
+    let scenes = h.engine.rendered_scenes();
+    assert_eq!(scenes.len(), 3);
+    h.engine.set_snapshot(running(&scenes));
+    h.engine.set_scene_windows(live_windows(&scenes));
+}
+
+#[tokio::test]
+async fn refreshing_one_preset_keeps_another_missing_live_scene_and_its_mirror() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    two_running_presets(&h).await;
+    let before = engine.rendered_scenes();
+    for id in ["100", "200"] {
+        std::fs::remove_file(h.paths.project_json(id)).unwrap();
+    }
+    h.bridge.refresh_library().await.unwrap();
+    install_preset(&h.paths, "100", SCENE, serde_json::json!({"wec_e": true, "wec_hue": 0}));
+    h.bridge.refresh_library().await.unwrap();
+    let after = engine.rendered_scenes();
+    assert_eq!(after.len(), 3, "the second scene and its mirror are still drawing");
+    let updated = after.iter().find(|scene| scene.display.display_id == 7).unwrap();
+    assert_eq!(updated.user_options.hue, 0.0);
+    for scene in before.iter().filter(|scene| scene.display.display_id != 7) {
+        assert!(after.contains(scene), "a missing project retains the exact live settings");
+    }
+
+    // A later scan cannot create a missing scene from scratch. A live
+    // handle on a different project is not a match either.
+    let mut inventory = running(&after);
+    let missing = inventory.iter_mut().find(|entry| entry.desc.display_id == 8).unwrap();
+    missing.handle = None;
+    let mut windows = live_windows(&after);
+    let other = windows.iter_mut().find(|entry| entry.display_id == 9).unwrap();
+    other.desc.scene_path = "/library/other/project.json".into();
+    engine.set_scene_windows(windows);
+    engine.set_snapshot(inventory);
+    install_preset(&h.paths, "100", SCENE, serde_json::json!({"wec_e": true, "wec_hue": 33}));
+    h.bridge.refresh_library().await.unwrap();
+    let refreshed = engine.rendered_scenes();
+    assert_eq!(refreshed.len(), 1);
+    assert_eq!(refreshed[0].display.display_id, 7);
+    assert_eq!(refreshed[0].user_options.hue, 33.0);
+}
+
+#[tokio::test]
+async fn a_gap_keeps_the_renderer_that_survived_a_failed_assignment() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    two_running_presets(&h).await;
+    let live = engine.rendered_scenes();
+    let mut rejected = live.clone();
+    for scene in rejected.iter_mut().filter(|s| s.display.display_id != 7) {
+        scene.user_options.hue = 4.0;
+    }
+    engine.set_snapshot(running(&rejected));
+    std::fs::remove_file(h.paths.project_json("200")).unwrap();
+    install_preset(&h.paths, "100", SCENE, serde_json::json!({"wec_e": true, "wec_hue": 0}));
+    h.bridge.refresh_library().await.unwrap();
+    let after = engine.rendered_scenes();
+    for scene in live.iter().filter(|s| s.display.display_id != 7) {
+        assert!(after.contains(scene), "must retain the live window instead of the rejected assignment");
+    }
+}
+
+#[tokio::test]
+async fn a_gap_keeps_audio_demand_for_the_live_visualizer_only_while_playing() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    two_running_presets(&h).await;
+    h.bridge.set_audio_response_enabled("100".into(), false).await.unwrap();
+    h.bridge.set_audio_response_enabled("200".into(), true).await.unwrap();
+    let mut live = engine.rendered_scenes();
+    for scene in &mut live {
+        scene.audio_response_enabled = scene.display.display_id != 7;
+    }
+    engine.set_snapshot(running(&live));
+    engine.set_scene_windows(live_windows(&live));
+    std::fs::remove_file(h.paths.project_json("200")).unwrap();
+    install_preset(&h.paths, "100", SCENE, serde_json::json!({"wec_hue": 0, "wec_e": true}));
+    h.bridge.refresh_library().await.unwrap();
+    assert!(!engine.audio_capture_suspended());
+    h.bridge.set_display_presentation_suspended("8".into(), true).await.unwrap();
+    assert!(!engine.audio_capture_suspended(), "the mirror is visible");
+    h.bridge.set_display_presentation_suspended("9".into(), true).await.unwrap();
+    assert!(engine.audio_capture_suspended());
+    h.bridge.set_display_presentation_suspended("8".into(), false).await.unwrap();
+    assert!(!engine.audio_capture_suspended());
+    h.bridge.pause_all().await.unwrap();
+    assert!(engine.audio_capture_suspended());
+}
+
+#[tokio::test]
+async fn a_retained_scene_keeps_its_settings_but_not_obsolete_display_geometry() {
+    let (engine, _release) = new_engine();
+    let h = harness(&engine);
+    two_running_presets(&h).await;
+    let scenes = engine.rendered_scenes();
+    let mut displays = running(&scenes);
+    let resized = displays.iter_mut().find(|d| d.desc.display_id == 8).unwrap();
+    resized.desc.width += 256;
+    let geometry = resized.desc.clone();
+    engine.set_snapshot(displays);
+    std::fs::remove_file(h.paths.project_json("200")).unwrap();
+    install_preset(&h.paths, "100", SCENE, serde_json::json!({"wec_e": true, "wec_hue": 4}));
+    h.bridge.refresh_library().await.unwrap();
+    let after = engine.rendered_scenes();
+    let kept = after.iter().find(|scene| scene.display.display_id == 8).unwrap();
+    assert_eq!(kept.display, geometry);
+    assert_eq!(kept.user_options.hue, 72.0);
+    assert_eq!(after.iter().find(|s| s.display.display_id == 7).unwrap().user_options.hue, 4.0);
+}
