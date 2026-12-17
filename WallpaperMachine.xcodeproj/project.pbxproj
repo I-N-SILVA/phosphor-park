@@ -43,6 +43,7 @@
 		06EABEFEA52266497A0E96D4 /* PanelLibraryActionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDA6CBFD53F716DD13E60F1B /* PanelLibraryActionsTests.swift */; };
 		0706C6C66651B7BC1F7AEA77 /* InspectorWording.swift in Sources */ = {isa = PBXBuildFile; fileRef = 141232018FDCC74791E87444 /* InspectorWording.swift */; };
 		0711D27F2AF675E027040308 /* WebSignInWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2E89F0347F7EFC1B86F666 /* WebSignInWindow.swift */; };
+		073A518E319318D9FF2BC4F3 /* AfterHoursLookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B5FE54162E58B7DF27D9BB /* AfterHoursLookTests.swift */; };
 		074EA90259E347DF8BC84BFA /* WebWallpaperInspection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D43C48AF65A792F5D2716803 /* WebWallpaperInspection.swift */; };
 		07DBBC836EC5ABDAC422071E /* DesktopWidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A2928EAA5C75A878C6819C /* DesktopWidgetTests.swift */; };
 		080122D69E0AD05842BA163E /* WorkshopPreviewCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 371AB82FDB372E20C38CC1DC /* WorkshopPreviewCoordinator.swift */; };
@@ -151,7 +152,6 @@
 		19A2F44CD09838E9A3A85070 /* DiagnosticsRedactorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 339850BB03F83A2AA45C5066 /* DiagnosticsRedactorTests.swift */; };
 		19BAC18F7005409C52CEDEEC /* ShortcutsRecorderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2B1947CC9F24C0766CBF82 /* ShortcutsRecorderModel.swift */; };
 		19E1E3AFEE4B9AF7A591BD75 /* DisplaysRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19993882D7E876041723CD91 /* DisplaysRow.swift */; };
-		19E27811FC9C4C42CE7DB048 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = C58AECA841E79F5D889DA715 /* AppIcon.icon */; };
 		1A1C0B553543405306BB3EE9 /* WorkshopSearchTranslatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08CFA414203E45A1C381066A /* WorkshopSearchTranslatorTests.swift */; };
 		1A2523DBAAC04145FD8A8696 /* WallpaperPreviewWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1CD884A1DDF1B8D3CAF137F /* WallpaperPreviewWindow.swift */; };
 		1A2B569EC209BE4436187DAA /* DisplayGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB96EFEF4D940C435EA52B52 /* DisplayGeometry.swift */; };
@@ -278,6 +278,7 @@
 		31E1B5BB2B45BDAED7BFD30E /* DownloadTelemetryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E445628679463DA269C386B3 /* DownloadTelemetryTests.swift */; };
 		32661E480169B2EBFF228112 /* LockScreenStagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ADC5186C37C18F3056253C8 /* LockScreenStagingTests.swift */; };
 		329A4FEDC1CA9B0076654CFB /* WidgetsSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59637116F331C22646564C20 /* WidgetsSettingsTests.swift */; };
+		33171A7BA64D94C200B1492A /* AfterHours in Resources */ = {isa = PBXBuildFile; fileRef = 91AE5A536F7A07743F6BE2A5 /* AfterHours */; };
 		33339F3AD2B3665C3F0462FF /* AnimatedPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81813BC733149DBDA11A4673 /* AnimatedPreview.swift */; };
 		334D0AFD08AD9844D91ED8E7 /* HostWallpaperState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7385CF6CE8122A02D3C44B90 /* HostWallpaperState.swift */; };
 		33A3CA5E6F4CF595FF14A107 /* WallpaperImportPickerHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0803512F9190B959300A922 /* WallpaperImportPickerHelper.swift */; };
@@ -390,6 +391,7 @@
 		47EDBEADABE7B42FDAEB7678 /* PanelController+Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14492DD3769A2B541494C2BA /* PanelController+Presets.swift */; };
 		4805FC7769E419C4078451B2 /* WebWallpaperPreviewSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB9BC6A398551508CA20F4D /* WebWallpaperPreviewSurface.swift */; };
 		483931765AA9B5F52EB8AD9A /* PanelSettingsValuesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1361920CB4478C52AEBBE43C /* PanelSettingsValuesTests.swift */; };
+		483F1F4A34A33F6AA6F1495F /* PhosphorPark.icon in Resources */ = {isa = PBXBuildFile; fileRef = E0DDE753B4C2D39F3D8E7826 /* PhosphorPark.icon */; };
 		485EAC24A329D7561E6B91FD /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E85BC33F9695463374C2D291 /* InfoPlist.xcstrings */; };
 		48646D42B2136F63B1506FEE /* StorageLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0249ABA446AA96C92B314BC6 /* StorageLocation.swift */; };
 		486E720C6BF2B9442582329A /* AppLogRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B8190005D147048B4356C4 /* AppLogRouterTests.swift */; };
@@ -502,6 +504,7 @@
 		5B77C14B816F4DD4A6D92AD2 /* WebWallpaperPreviewSurfaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69FEC40A5C7BF11E6BE045E9 /* WebWallpaperPreviewSurfaceTests.swift */; };
 		5B8C1090AA183502EEFE81DF /* PanelController+Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545B5F3423327336B75A0AEC /* PanelController+Actions.swift */; };
 		5BC29FCEC10A5FB2441BEE72 /* PixivTileCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982AA656B504912FED29342F /* PixivTileCell.swift */; };
+		5BC75D2FA206775878C020BC /* BridgeStoreAfterHours.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12D0880B6D3D8BFDC8176806 /* BridgeStoreAfterHours.swift */; };
 		5BC904B626BEB96BFDBD870E /* NativeVideoPlaybackFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AA6B2B21F8AAEE83C660623 /* NativeVideoPlaybackFailureTests.swift */; };
 		5C02AB859585177E0431A88A /* TileGridLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1DD02ED4B5F6F505759DFB9 /* TileGridLayoutTests.swift */; };
 		5C6A6E6EF3E2C8CA67827B67 /* PixivDownloadQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC9808C65180583AF3DB662D /* PixivDownloadQueueTests.swift */; };
@@ -620,6 +623,7 @@
 		6C90B9068CDA7089216BB1F5 /* LockScreenSurfaceRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8704E8F2DC99C56E448967 /* LockScreenSurfaceRegistry.swift */; };
 		6C91554BC724D0B00FF3D083 /* DownloadTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F79350DAD5458BD8B26DA37 /* DownloadTransportTests.swift */; };
 		6CD8534254E59F2C1507BED0 /* TransferEstimatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0E481186B5E539877D0DB6E /* TransferEstimatorTests.swift */; };
+		6D3FDD73B5EF233E6C5AE475 /* AfterHoursShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8A5B2E6391189B2802294EF /* AfterHoursShelf.swift */; };
 		6D88E4C2C5E5D0AB8FB66847 /* PanelController+Displays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156583D77B2FEDB6434950DD /* PanelController+Displays.swift */; };
 		6DDF55C5BCB8479BB6A4C707 /* AccentPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7977BC6BF21272B418DF7FA /* AccentPalette.swift */; };
 		6E076EED9645FE89D09BA4A2 /* LibrarySelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAEDA5F5903EE9C3BCBFAD6 /* LibrarySelection.swift */; };
@@ -1236,6 +1240,7 @@
 		E454C9F92F1239B897033E32 /* PanelRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B5CF25C4E189DD8B00902B4 /* PanelRootView.swift */; };
 		E461584338E255D522471129 /* PerformanceSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE25144932A209D119FF3AB /* PerformanceSettingsSection.swift */; };
 		E4A5923468F38ACD6F077C15 /* InspectorControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7814BCECFB9DCA64900E67C /* InspectorControls.swift */; };
+		E4DA9AE9C2C54E1A073E4AF4 /* AfterHoursLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 181CA828489AB897B425D865 /* AfterHoursLook.swift */; };
 		E562140C103AFDBCFDAB4141 /* SmartPlaylistManifestCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 323EF82C052F57C9383B9339 /* SmartPlaylistManifestCache.swift */; };
 		E568E05C8A945CFAE5DC5288 /* SettingsRadioKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AAC0EC92D545F53EAB56EC /* SettingsRadioKeys.swift */; };
 		E57D65E0C526D878535AC991 /* AutomaticUpdateChecksToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FA03E623FC909D862302B0D /* AutomaticUpdateChecksToggle.swift */; };
@@ -1569,6 +1574,7 @@
 		11EC2CBD8FEF3F3676BF4540 /* WelcomeOverlayHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeOverlayHost.swift; sourceTree = "<group>"; };
 		11ED0E45DF46C242485EB30E /* WorkshopBrowserPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkshopBrowserPage.swift; sourceTree = "<group>"; };
 		124B0E34FCA8854A7022EEDF /* SystemConditionMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemConditionMonitorTests.swift; sourceTree = "<group>"; };
+		12D0880B6D3D8BFDC8176806 /* BridgeStoreAfterHours.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeStoreAfterHours.swift; sourceTree = "<group>"; };
 		1315A17A22FDA9C6A66B16C0 /* WebWallpaperDeviceLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebWallpaperDeviceLayoutTests.swift; sourceTree = "<group>"; };
 		1361920CB4478C52AEBBE43C /* PanelSettingsValuesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelSettingsValuesTests.swift; sourceTree = "<group>"; };
 		13D8391E4A5278E5408424FB /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
@@ -1591,6 +1597,7 @@
 		170C19D4AB2E4AC90447A36C /* LockScreenHeldFailureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenHeldFailureTests.swift; sourceTree = "<group>"; };
 		175E281EB156BB1345AA822E /* SymbolTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolTile.swift; sourceTree = "<group>"; };
 		180738AE9E77A57B2A578C30 /* WallpaperSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperSurface.swift; sourceTree = "<group>"; };
+		181CA828489AB897B425D865 /* AfterHoursLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterHoursLook.swift; sourceTree = "<group>"; };
 		183F2A41E5DEAE38DFF03528 /* NativeVideoLiveness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeVideoLiveness.swift; sourceTree = "<group>"; };
 		1866595AF5FF0EF442D59ADA /* DownloadsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsModel.swift; sourceTree = "<group>"; };
 		18B5645B1A32FD261DEAA546 /* PlacementGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacementGeometryTests.swift; sourceTree = "<group>"; };
@@ -2230,6 +2237,7 @@
 		912BF94698AC8848894A522F /* globals.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = globals.m; sourceTree = "<group>"; };
 		9146A4D374CEC729FB5DD9E7 /* AppMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMark.swift; sourceTree = "<group>"; };
 		9146F745E5DB88BF559AD3B9 /* LockScreenModeStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenModeStatusTests.swift; sourceTree = "<group>"; };
+		91AE5A536F7A07743F6BE2A5 /* AfterHours */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AfterHours; path = Resources/AfterHours; sourceTree = SOURCE_ROOT; };
 		92609BEFE26A3F51FB0A7639 /* UserInactivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserInactivityMonitor.swift; sourceTree = "<group>"; };
 		92B296B32E4EBB9CB086B21E /* LibrarySettingsPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibrarySettingsPresentationTests.swift; sourceTree = "<group>"; };
 		92B929DC79D1A9B892C876B7 /* WallpaperAutomationPlannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperAutomationPlannerTests.swift; sourceTree = "<group>"; };
@@ -2506,7 +2514,6 @@
 		C52088FD22E092866D416CDC /* WallpaperStillStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperStillStoreTests.swift; sourceTree = "<group>"; };
 		C54B9D55E517E135A9947BDC /* WebWallpaperAudioGain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebWallpaperAudioGain.swift; sourceTree = "<group>"; };
 		C58622B2F13FAACF24E98D19 /* WallpaperImportStagingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperImportStagingTests.swift; sourceTree = "<group>"; };
-		C58AECA841E79F5D889DA715 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		C5C6658A86CB853C5DE8C630 /* AppThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemeTests.swift; sourceTree = "<group>"; };
 		C5FFE72293F57733F78E3797 /* InstalledBrowserModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstalledBrowserModel.swift; sourceTree = "<group>"; };
 		C60222D1140E9AC7B40613FD /* NativeWallpaperSourceControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeWallpaperSourceControl.swift; sourceTree = "<group>"; };
@@ -2577,6 +2584,7 @@
 		D1189A86AAC7BBC7B7F3017C /* PanelController+Storage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PanelController+Storage.swift"; sourceTree = "<group>"; };
 		D1689B0F122BDAA9D87C9FAC /* SupportPromptPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportPromptPresenterTests.swift; sourceTree = "<group>"; };
 		D179FE43636538B47BF6E6E6 /* WallpaperQualityCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperQualityCard.swift; sourceTree = "<group>"; };
+		D1B5FE54162E58B7DF27D9BB /* AfterHoursLookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterHoursLookTests.swift; sourceTree = "<group>"; };
 		D1B779FF8A139E9CB45119B7 /* DisplaysSettingsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaysSettingsCard.swift; sourceTree = "<group>"; };
 		D1CB217212F15B65F813BB92 /* TelemetryEnvironmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryEnvironmentTests.swift; sourceTree = "<group>"; };
 		D1DD02ED4B5F6F505759DFB9 /* TileGridLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileGridLayoutTests.swift; sourceTree = "<group>"; };
@@ -2616,6 +2624,7 @@
 		D71D1AA0F5EF4DE50F504EE8 /* PixivListSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PixivListSummaryTests.swift; sourceTree = "<group>"; };
 		D854DE3C7A668038646A5AA9 /* DisplayTitleResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayTitleResolver.swift; sourceTree = "<group>"; };
 		D88DBB36B5B876C8AD50F097 /* MediaRemote.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaRemote.h; sourceTree = "<group>"; };
+		D8A5B2E6391189B2802294EF /* AfterHoursShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterHoursShelf.swift; sourceTree = "<group>"; };
 		D9026CEFF895C3FBC7286606 /* PlaylistChangeReasonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistChangeReasonTests.swift; sourceTree = "<group>"; };
 		D910CA2D9662F6DE0E413529 /* WallpaperBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallpaperBridge.swift; sourceTree = "<group>"; };
 		D921EE757E3966ADDFC9F67E /* DisplaysSettingsSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaysSettingsSearchTests.swift; sourceTree = "<group>"; };
@@ -2665,6 +2674,7 @@
 		E0372A66BB95B4114F5F431C /* WindowGlassBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowGlassBackdrop.swift; sourceTree = "<group>"; };
 		E047613ABA7DF4649DC5531C /* TranslationSessionHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationSessionHostTests.swift; sourceTree = "<group>"; };
 		E08A8AC3D667170E5F8B6030 /* SettingsDisclosureHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsDisclosureHeader.swift; sourceTree = "<group>"; };
+		E0DDE753B4C2D39F3D8E7826 /* PhosphorPark.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = PhosphorPark.icon; sourceTree = "<group>"; };
 		E0EEA4091D472E1E05C1EF92 /* PanelController+Pixiv.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PanelController+Pixiv.swift"; sourceTree = "<group>"; };
 		E136E3DCA347C0378337CC09 /* PanelPerformanceDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelPerformanceDataTests.swift; sourceTree = "<group>"; };
 		E15865E00CD33B17E4AC2F4B /* GeneralSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsSection.swift; sourceTree = "<group>"; };
@@ -2944,6 +2954,7 @@
 			children = (
 				FA1383238A705D45103279A3 /* ActivationOrigin.swift */,
 				01BA23F761AEA2A7FFA8B12E /* BridgeStore.swift */,
+				12D0880B6D3D8BFDC8176806 /* BridgeStoreAfterHours.swift */,
 				6E71B8530A8F0F68D7437E9C /* BridgeStoreDisplayLayouts.swift */,
 				9A0DAE34E87FBDEF0E3871A2 /* UserCommandQueue.swift */,
 				1537B17F0B579033F2712CD9 /* WallpaperEditorState.swift */,
@@ -3345,6 +3356,7 @@
 		48D1C7F3EF75BD078A29D3E6 = {
 			isa = PBXGroup;
 			children = (
+				91AE5A536F7A07743F6BE2A5 /* AfterHours */,
 				9B1CD89BC6FF6F548C7FD574 /* CHANGELOG.md */,
 				DD1EDE652E69E06265483667 /* StarterWallpaper */,
 				5CFFD1ECBB78453BA7C8107D /* App */,
@@ -3689,6 +3701,7 @@
 		773177FE6D660C29B1CFF9DF /* Library */ = {
 			isa = PBXGroup;
 			children = (
+				D1B5FE54162E58B7DF27D9BB /* AfterHoursLookTests.swift */,
 				D03E3B7EABC023AB5C5B3638 /* BatchDeletionTests.swift */,
 				7A29353D08EE64616E110598 /* ClientPathsBackupTests.swift */,
 				F7220B4F3C3C74CDADE6477C /* ClientPathsTests.swift */,
@@ -3785,6 +3798,7 @@
 		7EB41DEAECD6C7ABBE278708 /* Library */ = {
 			isa = PBXGroup;
 			children = (
+				D8A5B2E6391189B2802294EF /* AfterHoursShelf.swift */,
 				2355AF62D8F73F518630AAC9 /* CollectionsFilterGroup.swift */,
 				06DF29E5D0DAA8734F5C2398 /* ImportActivityPill.swift */,
 				817816E4A8FC51C844C3BB9C /* ImportPopover.swift */,
@@ -4544,6 +4558,7 @@
 		D4E83524193CC2C3A31BAD5D /* Library */ = {
 			isa = PBXGroup;
 			children = (
+				181CA828489AB897B425D865 /* AfterHoursLook.swift */,
 				07CD7B6FE9163C43AB1B7C54 /* ClientPaths.swift */,
 				F1F3C06EF88D99DE255EF961 /* ClientPreferences.swift */,
 				9DCDA9D6FABF6FF1B51ABD37 /* FileLocation.swift */,
@@ -4900,10 +4915,10 @@
 		FCAA3DCB4F7EB9CB8F5F005B /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				C58AECA841E79F5D889DA715 /* AppIcon.icon */,
 				CE53CC2783A295DBDA1A94CC /* Assets.xcassets */,
 				E85BC33F9695463374C2D291 /* InfoPlist.xcstrings */,
 				A9F33402C96561019CAF61FC /* Localizable.xcstrings */,
+				E0DDE753B4C2D39F3D8E7826 /* PhosphorPark.icon */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -5097,12 +5112,13 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				19E27811FC9C4C42CE7DB048 /* AppIcon.icon in Resources */,
+				33171A7BA64D94C200B1492A /* AfterHours in Resources */,
 				2600CA761EA04A74898D63CD /* Assets.xcassets in Resources */,
 				FE96212C69824E07925EE2A8 /* CHANGELOG.md in Resources */,
 				485EAC24A329D7561E6B91FD /* InfoPlist.xcstrings in Resources */,
 				798F7C72D4B903EC62721C12 /* LICENSE in Resources */,
 				0B102301E4157C85811DEE63 /* Localizable.xcstrings in Resources */,
+				483F1F4A34A33F6AA6F1495F /* PhosphorPark.icon in Resources */,
 				C5F61FDF83684A1A3F4B75A4 /* StarterWallpaper in Resources */,
 				E7CC4AECE4171218D2EDF15A /* mediaremote-adapter.pl in Resources */,
 			);
@@ -5227,6 +5243,7 @@
 				BE59C037CAC96F0EA1D1DE92 /* ActivationPolicyRuleTests.swift in Sources */,
 				840980B900F94D35BC7D52D1 /* ActiveDisplayTrackerTests.swift in Sources */,
 				3D40A460AF95F695DB12E795 /* AdapterSystemMediaProviderTests.swift in Sources */,
+				073A518E319318D9FF2BC4F3 /* AfterHoursLookTests.swift in Sources */,
 				B4790DECBCE246E7A3CE4B2B /* AnimatedPreviewTests.swift in Sources */,
 				D5F55CDEAB373FE8F673039D /* AppAutomationTests.swift in Sources */,
 				4369AFA0C23787E3B1838F8B /* AppIconCacheTests.swift in Sources */,
@@ -5768,6 +5785,8 @@
 				7A0578E5A5B1179F0F6C26BA /* ActiveDisplayTracker.swift in Sources */,
 				5023801DFB9E4EA55B199198 /* ActiveFilterChipsBar.swift in Sources */,
 				FC5668480E08ADB389C4F7F5 /* AdapterSystemMediaProvider.swift in Sources */,
+				E4DA9AE9C2C54E1A073E4AF4 /* AfterHoursLook.swift in Sources */,
+				6D3FDD73B5EF233E6C5AE475 /* AfterHoursShelf.swift in Sources */,
 				33339F3AD2B3665C3F0462FF /* AnimatedPreview.swift in Sources */,
 				47612DAC45AAF2E378150CE2 /* AppAutomation.swift in Sources */,
 				C6F6F779F9E1836A8047CDB4 /* AppDelegate+Carousel.swift in Sources */,
@@ -5801,6 +5820,7 @@
 				3803111AE75508A3FDE66800 /* BatteryCapacity.swift in Sources */,
 				A8A65A4D7658220794B72DA2 /* BridgeDisplaySettingsRow+Independent.swift in Sources */,
 				C801BDFAAEE1FC69E659B97E /* BridgeStore.swift in Sources */,
+				5BC75D2FA206775878C020BC /* BridgeStoreAfterHours.swift in Sources */,
 				8C96FD99318EBBA41565C1C1 /* BridgeStoreDisplayLayouts.swift in Sources */,
 				743BCC0FC013AB3748D33CBF /* BridgeUnavailableView.swift in Sources */,
 				1E32A70EF2A27FA6F8DD65E1 /* CapsuleBadge.swift in Sources */,
@@ -6635,7 +6655,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Renderer/Engine/src/Platform/Apple";
 				INFOPLIST_FILE = Extension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "WallpaperMachine Wallpapers";
+				INFOPLIST_KEY_CFBundleDisplayName = "Phosphor Park Wallpapers";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
@@ -6678,7 +6698,7 @@
 					"-framework VideoToolbox",
 				);
 				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/Renderer/Media/Apple/WallpaperMedia.modulemap";
-				PRODUCT_BUNDLE_IDENTIFIER = "app.wallpapermachine.wallpaper-extension";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.wallpaper-extension";
 				PRODUCT_NAME = WallpaperMachineExtension;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -6708,7 +6728,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine.MediaRemoteAdapter;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.MediaRemoteAdapter";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -6732,7 +6752,7 @@
 					"@loader_path/../Frameworks",
 				);
 				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/App/Bridge/Generated/WallpaperBridgeFFI.modulemap -Xcc -fmodule-map-file=$(SRCROOT)/Renderer/Media/Apple/WallpaperMedia.modulemap";
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.tests";
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/App/Bridge/Generated";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WallpaperMachine.app/Contents/MacOS/WallpaperMachine";
@@ -6761,7 +6781,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine.MediaRemoteAdapter;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.MediaRemoteAdapter";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -6779,7 +6799,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.uitests";
 				SDKROOT = macosx;
 				TEST_TARGET_NAME = WallpaperMachine;
 			};
@@ -6788,7 +6808,7 @@
 		C03E9CF5DE1C5F233590EF96 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = PhosphorPark;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 77;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -6838,19 +6858,18 @@
 					"-framework VideoToolbox",
 				);
 				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/App/Bridge/Generated/WallpaperBridgeFFI.modulemap -Xcc -fmodule-map-file=$(SRCROOT)/Renderer/Media/Apple/WallpaperMedia.modulemap";
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark";
 				PRODUCT_NAME = WallpaperMachine;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/App/Bridge/Generated";
 				SWIFT_OBJC_BRIDGING_HEADER = App/Bridge/WallpaperPreviewBridge.h;
-				WALLPAPER_MACHINE_UPDATE_FEED = "https://www.wallpapermachine.app/updates/appcast";
 			};
 			name = Release;
 		};
 		CB2B7A0886AB7F48F19A3FAC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = PhosphorPark;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 77;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -6900,7 +6919,7 @@
 					"-framework VideoToolbox",
 				);
 				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/App/Bridge/Generated/WallpaperBridgeFFI.modulemap -Xcc -fmodule-map-file=$(SRCROOT)/Renderer/Media/Apple/WallpaperMedia.modulemap";
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark";
 				PRODUCT_NAME = WallpaperMachine;
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/App/Bridge/Generated";
@@ -6919,7 +6938,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Renderer/Engine/src/Platform/Apple";
 				INFOPLIST_FILE = Extension/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "WallpaperMachine Wallpapers";
+				INFOPLIST_KEY_CFBundleDisplayName = "Phosphor Park Wallpapers";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
@@ -6962,7 +6981,7 @@
 					"-framework VideoToolbox",
 				);
 				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/Renderer/Media/Apple/WallpaperMedia.modulemap";
-				PRODUCT_BUNDLE_IDENTIFIER = "app.wallpapermachine.wallpaper-extension";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.wallpaper-extension";
 				PRODUCT_NAME = WallpaperMachineExtension;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -6987,7 +7006,7 @@
 					"@loader_path/../Frameworks",
 				);
 				OTHER_SWIFT_FLAGS = "-Xcc -fmodule-map-file=$(SRCROOT)/App/Bridge/Generated/WallpaperBridgeFFI.modulemap -Xcc -fmodule-map-file=$(SRCROOT)/Renderer/Media/Apple/WallpaperMedia.modulemap";
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.tests";
 				SDKROOT = macosx;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/App/Bridge/Generated";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WallpaperMachine.app/Contents/MacOS/WallpaperMachine";
@@ -7068,7 +7087,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.wallpapermachine.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.i-n-silva.phosphorpark.uitests";
 				SDKROOT = macosx;
 				TEST_TARGET_NAME = WallpaperMachine;
 			};

@@ -39,10 +39,10 @@ from xml.parsers.expat import ExpatError
 
 from lib.paths import EXTENSION, PROJECT_YML, ROOT
 
-APP_IDENTIFIER = "app.wallpapermachine"
-EXTENSION_IDENTIFIER = "app.wallpapermachine.wallpaper-extension"
+APP_IDENTIFIER = "io.github.i-n-silva.phosphorpark"
+EXTENSION_IDENTIFIER = "io.github.i-n-silva.phosphorpark.wallpaper-extension"
 EXTENSION_POINT = "com.apple.wallpaper"
-URL_SCHEME = "wallpapermachine"
+URL_SCHEME = "phosphorpark"
 USAGE_DESCRIPTIONS = ("NSAppleEventsUsageDescription", "NSAudioCaptureUsageDescription")
 SANDBOX = "com.apple.security.app-sandbox"
 GET_TASK_ALLOW = "com.apple.security.get-task-allow"

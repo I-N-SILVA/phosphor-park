@@ -4,8 +4,8 @@ import Foundation
 /// The app publishes a complete immutable asset revision before replacing this file.
 /// The extension never reads draft options or the app's private configuration files.
 struct LockScreenConfiguration: Codable, Equatable {
-  static let extensionIdentifier = "app.wallpapermachine.wallpaper-extension"
-  static let changedNotification = "app.wallpapermachine.lock-screen.changed"
+  static let extensionIdentifier = "io.github.i-n-silva.phosphorpark.wallpaper-extension"
+  static let changedNotification = "io.github.i-n-silva.phosphorpark.lock-screen.changed"
   static let fileName = "configuration.json"
   static let supportedVersion = 3
   /// Home-relative exchange directory. The app publishes here and the extension
@@ -13,7 +13,7 @@ struct LockScreenConfiguration: Codable, Equatable {
   /// sandbox containers because macOS asks "would like to access data from other
   /// apps" on every launch when the app touches the extension's container.
   /// `Extension/WallpaperExtension.entitlements` must grant the same path.
-  static let exchangeRelativePath = "Library/Application Support/WallpaperMachine/LockScreenExchange"
+  static let exchangeRelativePath = "Library/Application Support/Phosphor Park/LockScreenExchange"
   /// Resolved against the account's real home: inside the sandbox `NSHomeDirectory()`
   /// names the container, and both processes must agree on one directory.
   static let exchangeDirectory: URL = {
@@ -271,7 +271,7 @@ enum LockScreenHostRelease {
 /// during lock screen or screen saver only while an unpaused surface actually needs them.
 struct LockScreenLiveDemand: Codable, Equatable, Sendable {
   static let fileName = "live-demand.json"
-  static let changedNotification = "app.wallpapermachine.lock-screen.demand.changed"
+  static let changedNotification = "io.github.i-n-silva.phosphorpark.lock-screen.demand.changed"
 
   var processID: Int32
   var needsMedia: Bool

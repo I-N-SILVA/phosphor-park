@@ -9,7 +9,7 @@ enum ClientPaths {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
         return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/WallpaperMachine", isDirectory: true)
+            .appendingPathComponent("Library/Application Support/Phosphor Park", isDirectory: true)
     }
 
     /// The folder that holds the library and the downloads (`StorageLocation`): the app-support
@@ -123,36 +123,15 @@ enum ClientPaths {
         if case .unavailable(let location) = storageResolution { throw StorageUnavailableError(location: location) }
         try FileManager.default.createDirectory(at: libraryURL, withIntermediateDirectories: true)
         prepareExcludedFolders()
-        installStarterWallpaper()
+        for look in AfterHoursLook.allCases {
+            do { try look.install(into: libraryURL) }
+            catch { AppLog.warn("could not install \(look.title): \(error.localizedDescription)") }
+        }
         setenv("WALLPAPER_MACHINE_SUPPORT_ROOT", supportURL.path, 1)
         setenv("WALLPAPER_MACHINE_LIBRARY_ROOT", libraryURL.path, 1)
         exportAssetsRoot(assetsURL)
         setenv("WALLPAPER_MACHINE_USER_ASSETS_ROOT", userAssetsURL.path, 1)
         setenv("WALLPAPER_MACHINE_BUILD", buildStamp(), 1)
-    }
-
-    /// Puts the bundled sample wallpaper into the library exactly once. The marker outlives the
-    /// folder, so a user who deletes the sample never gets it back.
-    private static func installStarterWallpaper(bundle: Bundle = .main) {
-        let fileManager = FileManager.default
-        let marker = libraryURL.appendingPathComponent(".starter-installed")
-        let destination = libraryURL.appendingPathComponent("starter-aurora", isDirectory: true)
-        guard !fileManager.fileExists(atPath: marker.path) else { return }
-        if fileManager.fileExists(atPath: destination.path) {
-            // An older library that has the folder but not the marker.
-            try? Data().write(to: marker, options: .atomic)
-            return
-        }
-        guard let resource = bundle.url(forResource: "StarterWallpaper", withExtension: nil) else { return }
-        let pending = storageURL.appendingPathComponent(".starter-pending-\(UUID().uuidString)", isDirectory: true)
-        defer { try? fileManager.removeItem(at: pending) }
-        do {
-            try fileManager.copyItem(at: resource, to: pending)
-            try fileManager.moveItem(at: pending, to: destination)
-            try? Data().write(to: marker, options: .atomic)
-        } catch {
-            AppLog.warn("could not install the starter wallpaper: \(error.localizedDescription)")
-        }
     }
 
     /// Names the running build for the renderer's load journal, which releases

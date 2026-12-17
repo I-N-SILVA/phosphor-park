@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>WallpaperMachine</string>
+	<string>Phosphor Park</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -48,17 +48,17 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>app.wallpapermachine.automation</string>
+			<string>io.github.i-n-silva.phosphorpark.automation</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>wallpapermachine</string>
+				<string>phosphorpark</string>
 			</array>
 		</dict>
 	</array>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Phosphor Park</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
@@ -84,11 +84,11 @@
 	<key>SUSignedFeedFailureExpirationInterval</key>
 	<integer>0</integer>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>WallpaperMachine asks Music and Spotify what is playing, only while you have turned media integration on for a wallpaper.</string>
+	<string>Phosphor Park asks Music and Spotify what is playing, only while you have turned media integration on for a wallpaper.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>WallpaperMachine uses this Mac’s approximate location to calculate sunrise and sunset for automatic wallpaper changes.</string>
+	<string>Phosphor Park uses this Mac’s approximate location to calculate sunrise and sunset for automatic wallpaper changes.</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>WallpaperMachine captures system audio only when you enable audio-reactive wallpapers.</string>
+	<string>Phosphor Park captures system audio only when you enable audio-reactive wallpapers.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoadsInWebContent</key>

@@ -4,7 +4,7 @@ import Foundation
 /// Other app bundles stay on disk and can register themselves again when launched.
 actor LockScreenExtensionRegistration {
   static let extensionPath = "Contents/Extensions/WallpaperMachineExtension.appex"
-  private static let appIdentifier = "app.wallpapermachine"
+  private static let appIdentifier = AppUpdateConfiguration.bundleIdentifier
   private static let pluginKit = URL(fileURLWithPath: "/usr/bin/pluginkit")
   private static let launchServices = URL(fileURLWithPath:
     "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister")

@@ -15,7 +15,7 @@ protocol SteamClientTokenStoring: Sendable {
 /// Community sign-in and kept the same way (`KeychainGenericPassword` says when macOS asks
 /// before handing it over). The token stands in for the password, so it is kept nowhere else.
 struct KeychainSteamClientTokenStore: SteamClientTokenStoring {
-    static let service = "app.wallpapermachine.steam-client"
+    static let service = "io.github.i-n-silva.phosphorpark.steam-client"
     static let account = "refresh-token"
 
     private struct Saved: Codable {

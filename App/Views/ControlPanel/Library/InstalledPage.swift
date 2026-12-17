@@ -80,6 +80,11 @@ private struct InstalledColumn: View {
     let model = controller.library
     let activeChips = controller.shell.areFiltersShown ? [] : model.activeFilterChips
     VStack(spacing: 0) {
+      if model.narrowingFilterCount == 0, AfterHoursLook.allCases.contains(where: {
+        controller.store.installedWallpaperID($0.id) != nil
+      }) {
+        AfterHoursShelf()
+      }
       InstalledScopeBar()
       InstalledHeaderRow()
       if !activeChips.isEmpty {

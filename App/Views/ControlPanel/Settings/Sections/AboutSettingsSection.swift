@@ -102,10 +102,10 @@ private struct AboutProductHeader: View {
         .frame(width: 72, height: 72)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) {
-        Text(verbatim: "WallpaperMachine")
+        Text(verbatim: "Phosphor Park")
           .font(.system(size: 22, weight: .bold))
           .accessibilityAddTraits(.isHeader)
-        Text("Independent macOS client")
+        Text("A WallpaperMachine fork")
           .font(.system(size: 13))
           .foregroundStyle(theme.surface.muted.color)
         if !version.isEmpty {

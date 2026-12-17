@@ -3,7 +3,7 @@
 # Directory layout and the meaning of each source path: docs/repository-layout.md.
 name: WallpaperMachine
 options:
-  bundleIdPrefix: app.wallpapermachine
+  bundleIdPrefix: io.github.i-n-silva.phosphorpark
   deploymentTarget:
     macOS: "15.0"
 settings:
@@ -32,7 +32,7 @@ targets:
       - path: ThirdParty/mediaremote-adapter/include
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.wallpapermachine.MediaRemoteAdapter
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.i-n-silva.phosphorpark.MediaRemoteAdapter
         GENERATE_INFOPLIST_FILE: YES
         # XcodeGen gives a framework build 1, but bump_version.py rewrites every pbxproj
         # entry; declaring the app's number keeps a regenerated project identical to a bumped one.
@@ -54,15 +54,19 @@ targets:
         excludes:
           - Resources/Info.plist
           - Resources/AppIcon.icon
+          - Resources/PhosphorPark.icon
           - Bridge/Generated/WallpaperBridgeFFI.h
           - Bridge/Generated/WallpaperBridgeFFI.modulemap
-      - path: App/Resources/AppIcon.icon
+      - path: App/Resources/PhosphorPark.icon
         type: file
         buildPhase: resources
       - path: Shared
       - path: CHANGELOG.md
         buildPhase: resources
       - path: Resources/StarterWallpaper
+        type: folder
+        buildPhase: resources
+      - path: Resources/AfterHours
         type: folder
         buildPhase: resources
       - path: ThirdParty/mediaremote-adapter/bin/mediaremote-adapter.pl
@@ -78,13 +82,13 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.wallpapermachine
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.i-n-silva.phosphorpark
         PRODUCT_NAME: WallpaperMachine
         INFOPLIST_FILE: App/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "1.22.0"
         CURRENT_PROJECT_VERSION: "77"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: PhosphorPark
         SWIFT_INCLUDE_PATHS: "$(SRCROOT)/App/Bridge/Generated"
         SWIFT_OBJC_BRIDGING_HEADER: App/Bridge/WallpaperPreviewBridge.h
         HEADER_SEARCH_PATHS:
@@ -128,9 +132,6 @@ targets:
           - -framework OpenGL
           - -framework QuartzCore
           - -framework VideoToolbox
-      configs:
-        Release:
-          WALLPAPER_MACHINE_UPDATE_FEED: https://www.wallpapermachine.app/updates/appcast
   WallpaperMachineExtension:
     type: extensionkit-extension
     platform: macOS
@@ -146,11 +147,11 @@ targets:
       - sdk: WebKit.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.wallpapermachine.wallpaper-extension
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.i-n-silva.phosphorpark.wallpaper-extension
         PRODUCT_NAME: WallpaperMachineExtension
         INFOPLIST_FILE: Extension/Info.plist
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: WallpaperMachine Wallpapers
+        INFOPLIST_KEY_CFBundleDisplayName: Phosphor Park Wallpapers
         MARKETING_VERSION: "1.22.0"
         CURRENT_PROJECT_VERSION: "77"
         ENABLE_APP_SANDBOX: YES
@@ -176,7 +177,7 @@ targets:
       - target: WallpaperMachine
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.wallpapermachine.tests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.i-n-silva.phosphorpark.tests
         GENERATE_INFOPLIST_FILE: YES
         # Tests/Unit/Support/TestBundle.swift: replaces the app's desktop actions before any test runs.
         INFOPLIST_KEY_NSPrincipalClass: WallpaperMachineTestBundle
@@ -196,7 +197,7 @@ targets:
       - target: WallpaperMachine
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.wallpapermachine.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.i-n-silva.phosphorpark.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: WallpaperMachine
 schemes:

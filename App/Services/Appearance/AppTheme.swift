@@ -41,7 +41,7 @@ struct AppThemePreferences: Equatable {
     case minimal, day, night
 
     /// The asset catalog image set holding the 1024 px artwork.
-    var imageName: String { "AppIcon" + rawValue.capitalized }
+    var imageName: String { self == .day ? "PipDock" : "AppIcon" + rawValue.capitalized }
 
     func image(in bundle: Bundle = .main) throws -> NSImage {
       try AppThemePreferences.dockImage(named: imageName, in: bundle)
@@ -54,11 +54,11 @@ struct AppThemePreferences: Equatable {
   static let defaultGlassTransparency = 50
 
   var mode: Mode = .system
-  var accent = "#80bbff"
+  var accent = "#7de6bd"
   var tone: Tone = .neutral
   var icon: Icon = .day
-  var halloween: Halloween = .automatic
-  var christmas: Christmas = .automatic
+  var halloween: Halloween = .off
+  var christmas: Christmas = .off
   var windowStyle: WindowStyle = .solid
   var glassTransparency: Int = AppThemePreferences.defaultGlassTransparency
 

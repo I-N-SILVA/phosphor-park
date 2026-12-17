@@ -1022,8 +1022,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             hotKeys.start()
             Task { await WallpaperFocusFilter.refreshState() }
             startWallpaperEnergyRecorder(store: store)
-            startTelemetry(store: store)
-            startActiveCount()
             Task {
                 do {
                     try await lockScreen?.start()

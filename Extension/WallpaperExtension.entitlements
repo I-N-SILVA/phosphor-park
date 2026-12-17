@@ -12,7 +12,7 @@
     </array>
     <key>com.apple.security.temporary-exception.files.home-relative-path.read-write</key>
     <array>
-        <string>/Library/Application Support/WallpaperMachine/LockScreenExchange/</string>
+        <string>/Library/Application Support/Phosphor Park/LockScreenExchange/</string>
     </array>
 </dict>
 </plist>

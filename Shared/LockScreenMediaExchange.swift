@@ -10,7 +10,7 @@ struct LockScreenMediaSnapshot: Codable, Equatable, Sendable {
   static let stateFileName = "media-state.json"
   static let artworkRGBAFileName = "media-artwork.rgba"
   static let artworkPNGFileName = "media-artwork.png"
-  static let changedNotification = "app.wallpapermachine.lock-screen.media.changed"
+  static let changedNotification = "io.github.i-n-silva.phosphorpark.lock-screen.media.changed"
   /// Bounds artwork dimensions accepted across the exchange boundary.
   static let maxArtworkDimension = 4096
   static let maxArtworkPNGBytes = 8 * 1024 * 1024

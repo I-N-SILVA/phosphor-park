@@ -87,7 +87,7 @@ enum AutomationCommand: Equatable, Sendable {
         }
     }
 
-    static let scheme = "wallpapermachine"
+    static let scheme = "phosphorpark"
     /// What `display=` says to mean every display rather than one.
     private static let everyDisplay = "all"
 
@@ -103,7 +103,7 @@ enum AutomationCommand: Equatable, Sendable {
     ///     wallpapermachine://apply?id=3632513108&display=all
     ///     wallpapermachine://open?page=settings
     init?(url: URL) {
-        guard url.scheme?.lowercased() == Self.scheme,
+        guard let scheme = url.scheme?.lowercased(), scheme == Self.scheme || scheme == "wallpapermachine",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let host = components.host?.lowercased(), !host.isEmpty,
               components.path.isEmpty || components.path == "/"

@@ -23,7 +23,7 @@ enum ControlPanelWindow {
             backing: .buffered,
             defer: false
         )
-        window.title = "WallpaperMachine"
+        window.title = "Phosphor Park"
         window.delegate = delegate
         window.isReleasedWhenClosed = false
         window.contentViewController = contentViewController

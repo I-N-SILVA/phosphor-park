@@ -76,7 +76,7 @@ final class SoftwareUpdateController: NSObject, SPUUpdaterDelegate {
                 }.value
             }
         }
-        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String == SoftwareUpdateTransport.siteFeed,
+        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String == SoftwareUpdateTransport.forkFeed,
               let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
               Data(base64Encoded: key)?.count == 32,
               !Bundle.main.bundleURL.resolvingSymlinksInPath().path.hasPrefix("/nix/store/") else { return }
@@ -182,7 +182,7 @@ final class SoftwareUpdateController: NSObject, SPUUpdaterDelegate {
     }
 
     func feedURLString(for updater: SPUUpdater) -> String? {
-        usingDirectFeed ? SoftwareUpdateTransport.directFeed : SoftwareUpdateTransport.siteFeed
+        SoftwareUpdateTransport.forkFeed
     }
 
     func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem, with request: NSMutableURLRequest) {
@@ -230,6 +230,7 @@ final class SoftwareUpdateController: NSObject, SPUUpdaterDelegate {
 }
 
 enum SoftwareUpdateTransport {
+    static let forkFeed = AppUpdateConfiguration.releasesURL.appendingPathComponent("latest/download/appcast.xml").absoluteString
     static let siteFeed = "https://www.wallpapermachine.app/updates/appcast"
     static let directFeed = "https://github.com/MMFoundation/WallpaperMachine/releases/latest/download/appcast.xml"
 

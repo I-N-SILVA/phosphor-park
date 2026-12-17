@@ -10,7 +10,7 @@ struct LockScreenSceneLayerRequest: Codable, Hashable, Sendable {
 
 enum LockScreenSceneLayerExchange {
   static let fileName = "scene-layer-state.json"
-  static let changedNotification = "app.wallpapermachine.lock-screen.scene-layers.changed"
+  static let changedNotification = "io.github.i-n-silva.phosphorpark.lock-screen.scene-layers.changed"
   static let maximumRequests = 32
   static let maximumStateBytes = 64 * 1024
   private static let maximumFileBytes = maximumRequests * (2 * maximumStateBytes + 64)

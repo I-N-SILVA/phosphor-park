@@ -15,7 +15,7 @@ final class LockScreenExtensionRegistrationTests: XCTestCase {
     try FileManager.default.removeItem(at: root)
   }
 
-  private func makeApp(_ name: String, identifier: String = "app.wallpapermachine") throws -> URL {
+  private func makeApp(_ name: String, identifier: String = AppUpdateConfiguration.bundleIdentifier) throws -> URL {
     let app = root.appendingPathComponent(name + ".app")
     let ext = app.appendingPathComponent(LockScreenExtensionRegistration.extensionPath)
     for (bundle, id, executable) in [

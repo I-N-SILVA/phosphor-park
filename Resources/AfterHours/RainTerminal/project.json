@@ -1,0 +1,8 @@
+{
+  "title": "Rain Terminal",
+  "description": "Mint signs and rain on the last platform in Phosphor Park.",
+  "type": "video",
+  "file": "loop.mp4",
+  "preview": "preview.jpg",
+  "general": { "properties": {} }
+}

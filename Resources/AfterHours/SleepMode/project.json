@@ -1,0 +1,8 @@
+{
+  "title": "Sleep Mode",
+  "description": "A violet server room blinking through the night.",
+  "type": "video",
+  "file": "loop.mp4",
+  "preview": "preview.jpg",
+  "general": { "properties": {} }
+}

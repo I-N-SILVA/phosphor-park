@@ -114,7 +114,7 @@ final class ShellModel {
   }
 
   /// Whether the pages around the guide are disabled and hidden from VoiceOver.
-  var isWelcomeOpen: Bool { !controller.welcomeSeen || isWelcomeRequested }
+  var isWelcomeOpen: Bool { isWelcomeRequested }
 
   /// Whether the page on show has an inspector column.
   var hasInspector: Bool { selection != .settings }

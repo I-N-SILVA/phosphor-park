@@ -35,11 +35,12 @@ extension AppDelegate: NSMenuDelegate, NSMenuItemValidation {
         statusItem = item
 
         let button = item.button
-        let trayIcon = NSImage(named: "TrayIcon")
+        let trayIcon = NSImage(named: "PipTray")
         if let button {
             button.image = trayIcon
-                ?? NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "WallpaperMachine")
+                ?? NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: "Phosphor Park")
             button.image?.isTemplate = true
+            button.toolTip = "Phosphor Park"
         }
 
         AppLog.info("startup: statusItem installed: button=\(button != nil) trayIconAssetResolved=\(trayIcon != nil)")
@@ -90,8 +91,8 @@ extension AppDelegate: NSMenuDelegate, NSMenuItemValidation {
         let main = NSMenu()
 
         let applicationItem = NSMenuItem()
-        let applicationMenu = NSMenu(title: "WallpaperMachine")
-        applicationMenu.addItem(menuItem("About WallpaperMachine", action: #selector(openAbout)))
+        let applicationMenu = NSMenu(title: "Phosphor Park")
+        applicationMenu.addItem(menuItem("About Phosphor Park", action: #selector(openAbout)))
         applicationMenu.addItem(.separator())
         let settings = menuItem("Settings…", action: #selector(openSettings))
         settings.keyEquivalent = ","
@@ -106,7 +107,7 @@ extension AppDelegate: NSMenuDelegate, NSMenuItemValidation {
         NSApp.servicesMenu = servicesMenu
         applicationMenu.addItem(servicesItem)
         applicationMenu.addItem(.separator())
-        applicationMenu.addItem(NSMenuItem(title: String(localized: "Hide WallpaperMachine"),
+        applicationMenu.addItem(NSMenuItem(title: String(localized: "Hide Phosphor Park"),
                                            action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
         let hideOthers = NSMenuItem(title: String(localized: "Hide Others"),
                                     action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
@@ -116,7 +117,7 @@ extension AppDelegate: NSMenuDelegate, NSMenuItemValidation {
                                            action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: ""))
         applicationMenu.addItem(.separator())
         // Through the app's own exit handler, so the quit sequence runs.
-        let quit = menuItem("Quit WallpaperMachine", action: #selector(exitApplication))
+        let quit = menuItem("Quit Phosphor Park", action: #selector(exitApplication))
         quit.keyEquivalent = "q"
         applicationMenu.addItem(quit)
         applicationItem.submenu = applicationMenu
@@ -221,7 +222,7 @@ extension AppDelegate: NSMenuDelegate, NSMenuItemValidation {
         let helpMenu = NSMenu(title: String(localized: "Help"))
         helpMenu.addItem(menuItem("WallpaperMachine Guides", action: #selector(openGuides)))
         helpMenu.addItem(.separator())
-        helpMenu.addItem(menuItem("WallpaperMachine on GitHub", action: #selector(openRepository)))
+        helpMenu.addItem(menuItem("Phosphor Park on GitHub", action: #selector(openRepository)))
         helpMenu.addItem(menuItem("Release Notes", action: #selector(openReleaseNotes)))
         helpMenu.addItem(menuItem("Report an Issue…", action: #selector(openIssues)))
         helpMenu.addItem(.separator())
