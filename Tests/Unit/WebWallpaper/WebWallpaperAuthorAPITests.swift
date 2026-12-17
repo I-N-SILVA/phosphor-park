@@ -373,6 +373,54 @@ final class WebWallpaperAuthorAPITests: XCTestCase {
 
   // MARK: - random file
 
+  func testCommitDropsAQueuedReplyEvenIfThePreviousDocumentNeverFinished() async throws {
+    let page = WebWallpaperPage(projectURL: project, entryFile: "index.html")
+    defer { page.stop() }
+    var tokens: [String] = []
+    page.onRandomFileRequest = { token, _ in tokens.append(token) }
+    page.load()
+    try await waitUntilLoaded(page)
+    page.webView(page.webView, didCommit: nil)
+    // Simulate an outgoing request before the next commit. The new
+    // document's first request will have the very same local ID.
+    try await eval(page, """
+      window.webkit.messageHandlers.\(WebWallpaperProtocol.messageHandlerName).postMessage(
+        {type:'randomFileRequest',requestId:'r1',propertyId:'gallery'});
+      """)
+    try await poll { tokens.count == 1 }
+    let old = try XCTUnwrap(tokens.first)
+    page.deliverRandomFile(requestId: old, property: "gallery", path: "tmp/old.png")
+    page.webView(page.webView, didCommit: nil)
+    try await requestRandomFile(page, property: "gallery")
+    try await poll { tokens.count == 2 }
+    let current = try XCTUnwrap(tokens.last)
+    XCTAssertNotEqual(current, old)
+    page.deliverRandomFile(requestId: current, property: "gallery", path: "tmp/new.png")
+    page.webView(page.webView, didFinish: nil)
+    let result = try await pollState(page) { ($0["random"] as? [[Any]])?.count == 1 }
+    XCTAssertEqual((result["random"] as? [[Any]])?.first?[1] as? String, "tmp/new.png")
+  }
+
+  func testStartupRandomFileReplyIsDeliveredWhenAReloadFinishes() async throws {
+    let page = WebWallpaperPage(projectURL: project, entryFile: "index.html")
+    defer { page.stop() }
+    page.load()
+    try await waitUntilLoaded(page)
+    // Hold the delegate between commit and finish while the document
+    // requests a file and receives an immediate host reply.
+    page.webView(page.webView, didCommit: nil)
+    var answered = false
+    page.onRandomFileRequest = { [weak page] token, property in
+      page?.deliverRandomFile(requestId: token, property: property, path: "tmp/start.png")
+      answered = true
+    }
+    try await requestRandomFile(page, property: "gallery")
+    try await poll { answered }
+    page.webView(page.webView, didFinish: nil)
+    let result = try await pollState(page) { ($0["random"] as? [[Any]])?.count == 1 }
+    XCTAssertEqual((result["random"] as? [[Any]])?.first?[1] as? String, "tmp/start.png")
+  }
+
   func testARandomFileAnswerForAnOldDocumentIsDropped() async throws {
     let page = WebWallpaperPage(projectURL: project, entryFile: "index.html")
     var requests: [(token: String, property: String)] = []

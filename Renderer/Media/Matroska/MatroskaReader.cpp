@@ -4,6 +4,7 @@
 #include "Media/Checked.hpp"
 #include "Media/CodecConfig.hpp"
 #include "Media/Matroska/Ebml.hpp"
+#include "Media/Matroska/Vp9Alpha.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -42,6 +43,7 @@ constexpr std::uint32_t kSeekPreRoll       = 0x56BB;
 constexpr std::uint32_t kVideo             = 0xE0;
 constexpr std::uint32_t kPixelWidth        = 0xB0;
 constexpr std::uint32_t kPixelHeight       = 0xBA;
+constexpr std::uint32_t kAlphaMode         = 0x53C0;
 constexpr std::uint32_t kDisplayWidth      = 0x54B0;
 constexpr std::uint32_t kDisplayHeight     = 0x54BA;
 constexpr std::uint32_t kDisplayUnit       = 0x54B2;
@@ -71,6 +73,8 @@ constexpr std::uint32_t kClusterTimecode   = 0xE7;
 constexpr std::uint32_t kSimpleBlock       = 0xA3;
 constexpr std::uint32_t kBlockGroup        = 0xA0;
 constexpr std::uint32_t kBlock             = 0xA1;
+constexpr std::uint32_t kBlockAdditions    = 0x75A1;
+constexpr std::uint32_t kBlockMore         = 0xA6;
 constexpr std::uint32_t kBlockDuration     = 0x9B;
 constexpr std::uint32_t kReferenceBlock    = 0xFB;
 constexpr std::uint32_t kDiscardPadding    = 0x75A2;
@@ -97,6 +101,11 @@ struct Header {
     std::uint64_t dataOffset { 0 };
     std::uint64_t size { 0 };
     bool          unknown { false };
+
+    bool fits(std::uint64_t end) const
+    {
+        return ! unknown && dataOffset <= end && size <= end - dataOffset;
+    }
 };
 
 struct TrackCodec {
@@ -477,6 +486,12 @@ private:
         }
     }
 
+    static void readDimension(ByteReader child, std::uint32_t& dimension)
+    {
+        std::uint64_t value = 0;
+        if (Uint(child, &value) && value <= UINT32_MAX) dimension = static_cast<std::uint32_t>(value);
+    }
+
     bool parseVideo(ByteReader payload, MatroskaTrack* track, std::uint64_t base)
     {
         double      roll = 0;
@@ -485,10 +500,11 @@ private:
         return ForEachChild(payload, m_error, base, [&](std::uint32_t id, ByteReader child) {
             std::uint64_t value = 0;
             switch (id) {
-            case kPixelWidth: if (Uint(child, &value) && value <= 0xFFFFFFFFULL) track->pixelWidth = static_cast<std::uint32_t>(value); break;
-            case kPixelHeight: if (Uint(child, &value) && value <= 0xFFFFFFFFULL) track->pixelHeight = static_cast<std::uint32_t>(value); break;
-            case kDisplayWidth: if (Uint(child, &value) && value <= 0xFFFFFFFFULL) track->displayWidth = static_cast<std::uint32_t>(value); break;
-            case kDisplayHeight: if (Uint(child, &value) && value <= 0xFFFFFFFFULL) track->displayHeight = static_cast<std::uint32_t>(value); break;
+            case kPixelWidth: readDimension(child, track->pixelWidth); break;
+            case kPixelHeight: readDimension(child, track->pixelHeight); break;
+            case kAlphaMode: track->alphaMode = Uint(child, &value) && value == 1; break;
+            case kDisplayWidth: readDimension(child, track->displayWidth); break;
+            case kDisplayHeight: readDimension(child, track->displayHeight); break;
             case kDisplayUnit: if (Uint(child, &value)) track->displayUnit = value; break;
             case kColour: return parseColour(child, track, base);
             case kProjection:
@@ -614,26 +630,33 @@ private:
 
     bool validateVideoTrack(const MatroskaTrack& track)
     {
+        if (m_options.vp9Alpha && ! track.hasVp9Alpha()) {
+            return fail(ErrorKind::Unsupported, "no supported VP9 alpha track");
+        }
         if (track.pixelWidth == 0 || track.pixelHeight == 0) return fail(ErrorKind::Corrupt, "the video track has no PixelWidth or PixelHeight");
+        return validateCodecPrivate(track);
+    }
+
+    bool validateCodecPrivate(const MatroskaTrack& track)
+    {
+        switch (track.codec) {
+        case MatroskaCodec::H264: return requireConfig(track, FourCC('a', 'v', 'c', 'C'));
+        case MatroskaCodec::Hevc: return requireConfig(track, FourCC('h', 'v', 'c', 'C'));
+        case MatroskaCodec::Av1:
+            // The AV1 record is optional. When present it must be readable.
+            return track.codecPrivate.empty() || requireConfig(track, FourCC('a', 'v', '1', 'C'));
+        default: return true;
+        }
+    }
+
+    bool requireConfig(const MatroskaTrack& track, std::uint32_t type)
+    {
         std::uint8_t depth = 0;
         ColourDescription ignored;
-        switch (track.codec) {
-        case MatroskaCodec::H264:
-        case MatroskaCodec::Hevc: {
-            const std::uint32_t type = track.codec == MatroskaCodec::H264 ? FourCC('a', 'v', 'c', 'C') : FourCC('h', 'v', 'c', 'C');
-            if (track.codecPrivate.empty() || ! SummarizeCodecConfig(type, track.codecPrivate.data(), track.codecPrivate.size(), &depth, &ignored)) {
-                return fail(ErrorKind::Corrupt, "the " + track.codecId + " track has no valid CodecPrivate record");
-            }
-            break;
-        }
-        case MatroskaCodec::Av1:
-            if (! track.codecPrivate.empty() && ! SummarizeCodecConfig(FourCC('a', 'v', '1', 'C'), track.codecPrivate.data(), track.codecPrivate.size(), &depth, &ignored)) {
-                return fail(ErrorKind::Corrupt, "the V_AV1 track's CodecPrivate is not an av1C record");
-            }
-            break;
-        default: break;
-        }
-        return true;
+        const auto& data = track.codecPrivate;
+        if (! data.empty() && SummarizeCodecConfig(type, data.data(), data.size(), &depth, &ignored)) return true;
+        if (track.codec == MatroskaCodec::Av1) return fail(ErrorKind::Corrupt, "the V_AV1 track's CodecPrivate is not an av1C record");
+        return fail(ErrorKind::Corrupt, "the " + track.codecId + " track has no valid CodecPrivate record");
     }
 
     // --- Clusters --------------------------------------------------------------------
@@ -713,7 +736,7 @@ private:
                 break;
             }
             case kSimpleBlock:
-                if (! handleBlock(header.dataOffset, header.size, true, nullptr, timecode, header.offset)) return false;
+                if (! handleBlock(header, timecode)) return false;
                 break;
             case kBlockGroup:
                 if (! handleBlockGroup(header, timecode)) return false;
@@ -730,14 +753,90 @@ private:
     }
 
     struct GroupInfo {
-        bool          haveBlock { false };
-        std::uint64_t blockOffset { 0 };
-        std::uint64_t blockSize { 0 };
-        std::uint64_t blockHeaderOffset { 0 };
+        Header        block;
         std::int64_t  durationTicks { -1 };
         bool          hasReference { false };
         std::int64_t  discardPaddingNs { 0 };
+        Header        additions;
     };
+
+    // Walk just the headers. An addition can be as large as a colour frame.
+    template<typename Visit>
+    bool visitAdditions(const Header& parent, Visit visit)
+    {
+        const std::uint64_t end = parent.dataOffset + parent.size;
+        for (std::uint64_t at = parent.dataOffset; at < end;) {
+            Header child;
+            if (! readHeader(at, end, &child)) return false;
+            if (! child.fits(end)) {
+                return fail(ErrorKind::Corrupt, "an element extends beyond its BlockAdditions parent", at);
+            }
+            if (! spendMetadata(child.dataOffset - at, at) || ! visit(child)) return false;
+            at = child.dataOffset + child.size;
+        }
+        return true;
+    }
+
+    bool selectAlpha(const GroupInfo* group, bool laced, MatroskaPacket& packet)
+    {
+        if (! group || laced) {
+            return fail(ErrorKind::Unsupported, "expected one alpha plane per VP9 block", packet.offset);
+        }
+        Vp9AlphaBlock alpha(m_source, m_error);
+        const auto read = [&](const Header& more) {
+            if (more.id != kBlockMore) return true;
+            Vp9AlphaBlock::Addition addition;
+            if (! visitAdditions(more, [&](const Header& field) {
+                return alpha.readField(addition, field.id, { field.dataOffset, field.size });
+            })) return false;
+            return alpha.accept(addition, more.offset);
+        };
+        if (! visitAdditions(group->additions, read)) return false;
+        const auto& track = m_reader->videoTrack();
+        return alpha.select(track, maximumFrameSize(track), packet);
+    }
+
+    bool recordAdditions(const Header& header, GroupInfo& info)
+    {
+        if (! m_options.vp9Alpha) return true;
+        if (info.additions.id) return fail(ErrorKind::Corrupt, "duplicate BlockAdditions", header.offset);
+        info.additions = header;
+        return true;
+    }
+
+    bool groupField(const Header& header, GroupInfo& info)
+    {
+        switch (header.id) {
+        case kBlockAdditions: return recordAdditions(header, info);
+        case kBlock:
+            if (! info.block.id) info.block = header;
+            return true;
+        case kBlockDuration:
+        case kDiscardPadding:
+        case kReferenceBlock: return groupNumber(header, info);
+        default: return true;
+        }
+    }
+
+    bool groupNumber(const Header& header, GroupInfo& info)
+    {
+        std::uint8_t bytes[8] {};
+        if (header.size > sizeof(bytes)) return scanProblem(ErrorKind::Corrupt, "a BlockGroup number is longer than 8 bytes", header.offset);
+        if (header.id == kReferenceBlock) {
+            info.hasReference = true;
+            return true;
+        }
+        if (! ReadExact(m_source, header.dataOffset, bytes, header.size)) return fail(ErrorKind::Io, "cannot read a BlockGroup number", header.offset);
+        ByteReader number(bytes, header.size);
+        if (header.id == kBlockDuration) {
+            std::uint64_t value = 0;
+            Uint(number, &value);
+            if (value <= static_cast<std::uint64_t>(INT64_MAX)) info.durationTicks = static_cast<std::int64_t>(value);
+        } else {
+            ebml::ReadSigned(number, &info.discardPaddingNs);
+        }
+        return true;
+    }
 
     bool handleBlockGroup(const Header& group, std::int64_t timecode)
     {
@@ -750,49 +849,45 @@ private:
                 if (m_error != nullptr) *m_error = Error {};
                 return scanProblem(ErrorKind::Corrupt, "an element inside a BlockGroup is invalid", offset);
             }
-            if (header.unknown || header.dataOffset > end || header.size > end - header.dataOffset) {
+            if (! header.fits(end)) {
                 return scanProblem(ErrorKind::Corrupt, "an element inside a BlockGroup extends past it", header.offset);
             }
-            switch (header.id) {
-            case kBlock:
-                if (! info.haveBlock) {
-                    info.haveBlock         = true;
-                    info.blockOffset       = header.dataOffset;
-                    info.blockSize         = header.size;
-                    info.blockHeaderOffset = header.offset;
-                }
-                break;
-            case kBlockDuration:
-            case kDiscardPadding:
-            case kReferenceBlock: {
-                std::uint8_t bytes[8] {};
-                if (header.size > 8) return scanProblem(ErrorKind::Corrupt, "a BlockGroup number is longer than 8 bytes", header.offset);
-                m_source.readAt(header.dataOffset, bytes, static_cast<std::size_t>(header.size));
-                ByteReader number(bytes, static_cast<std::size_t>(header.size));
-                if (header.id == kReferenceBlock) {
-                    info.hasReference = true;
-                } else if (header.id == kBlockDuration) {
-                    std::uint64_t value = 0;
-                    Uint(number, &value);
-                    if (value <= static_cast<std::uint64_t>(INT64_MAX)) info.durationTicks = static_cast<std::int64_t>(value);
-                } else {
-                    std::int64_t value = 0;
-                    ebml::ReadSigned(number, &value);
-                    info.discardPaddingNs = value;
-                }
-                break;
-            }
-            default: break;
-            }
+            if (! groupField(header, info)) return false;
+            if (m_stop) return true;
             offset = header.dataOffset + header.size;
         }
-        if (! info.haveBlock) return true;
-        return handleBlock(info.blockOffset, info.blockSize, false, &info, timecode, info.blockHeaderOffset);
+        return ! info.block.id || handleBlock(info.block, timecode, &info);
     }
 
-    bool handleBlock(std::uint64_t dataOffset, std::uint64_t size, bool simple, const GroupInfo* group,
-                     std::int64_t clusterTimecode, std::uint64_t elementOffset)
+    std::uint64_t maximumFrameSize(const MatroskaTrack& track) const
     {
+        const auto limit = std::min<std::uint64_t>(m_limits.maxBlockBytes, UINT32_MAX);
+        if (track.type != MatroskaTrackType::Video) return limit;
+        // Clamp before multiplying by four, even for oversized declarations.
+        const auto pixels = static_cast<std::uint64_t>(track.pixelWidth) * track.pixelHeight;
+        if (pixels >= limit) return limit;
+        return std::min(limit, std::max<std::uint64_t>(65536, pixels * 4));
+    }
+
+    const MatroskaTrack* blockTrack(std::uint64_t number, std::size_t& trackIndex)
+    {
+        const auto& tracks = m_reader->m_tracks;
+        for (std::size_t i = 0; i < tracks.size(); ++i) {
+            if (tracks[i].number != number) continue;
+            trackIndex = i;
+            return &tracks[i];
+        }
+        if (! m_warnedUnknownTrack) warn("a block names track " + std::to_string(number) + ", which the file does not define; such blocks are skipped");
+        m_warnedUnknownTrack = true;
+        return nullptr;
+    }
+
+    bool handleBlock(const Header& block, std::int64_t clusterTimecode, const GroupInfo* group = nullptr)
+    {
+        const auto dataOffset = block.dataOffset;
+        const auto elementOffset = block.offset;
+        const auto size = block.size;
+        const bool simple = group == nullptr;
         if (m_stop) return true;
         if (size < 4) return scanProblem(ErrorKind::Corrupt, "a block is too short to hold its header", elementOffset);
         std::uint8_t head[16];
@@ -810,20 +905,9 @@ private:
         if (! reader.ok()) return scanProblem(ErrorKind::Corrupt, "a block is too short to hold its header", elementOffset);
         const std::uint64_t headerLength = reader.position();
 
-        const MatroskaTrack* track = nullptr;
-        std::size_t          trackIndex = 0;
-        for (std::size_t index = 0; index < m_reader->m_tracks.size(); ++index) {
-            if (m_reader->m_tracks[index].number == trackNumber) {
-                track = &m_reader->m_tracks[index];
-                trackIndex = index;
-                break;
-            }
-        }
-        if (track == nullptr) {
-            if (! m_warnedUnknownTrack) warn("a block names track " + std::to_string(trackNumber) + ", which the file does not define; such blocks are skipped");
-            m_warnedUnknownTrack = true;
-            return true;
-        }
+        std::size_t trackIndex = 0;
+        const auto* track = blockTrack(trackNumber, trackIndex);
+        if (! track) return true;
         if (track->type == MatroskaTrackType::Other || ! track->supported) return true;
         const bool video = track->type == MatroskaTrackType::Video;
 
@@ -853,11 +937,13 @@ private:
         }
         const std::int64_t count = static_cast<std::int64_t>(frameSizes.size());
         std::int64_t       frameDuration = blockDurationNs > 0 ? blockDurationNs / count : track->defaultDurationNs;
-        const std::uint64_t maxFrame = video ? std::max<std::uint64_t>(65536, static_cast<std::uint64_t>(track->pixelWidth) * track->pixelHeight * 4) : m_limits.maxBlockBytes;
+        const auto frameLimit = maximumFrameSize(*track);
+        const bool selectedVideo = video && trackIndex == m_reader->m_videoTrack;
+        const bool needsAlpha = selectedVideo && m_options.vp9Alpha;
         std::uint64_t offset = firstFrameOffset;
         for (std::size_t index = 0; index < frameSizes.size(); ++index) {
             const std::uint64_t frameSize = frameSizes[index];
-            if (frameSize > m_limits.maxBlockBytes || frameSize > maxFrame || frameSize > 0xFFFFFFFFULL) {
+            if (frameSize > frameLimit) {
                 return scanProblem(ErrorKind::Corrupt, "a frame of " + std::to_string(frameSize) + " bytes is larger than the track allows", elementOffset);
             }
             if (m_packetCount >= m_limits.maxPackets) {
@@ -876,9 +962,10 @@ private:
             if (group != nullptr) {
                 packet.discardPaddingNs = static_cast<std::int32_t>(std::clamp<std::int64_t>(group->discardPaddingNs, INT32_MIN, INT32_MAX));
             }
+            if (needsAlpha && ! selectAlpha(group, lacing != 0, packet)) return false;
             m_reader->m_packets[trackIndex].push_back(packet);
             ++m_packetCount;
-            if (video && trackIndex == m_reader->m_videoTrack && packet.keyframe) m_haveVideoKeyframe = true;
+            if (selectedVideo && packet.keyframe) m_haveVideoKeyframe = true;
             offset += frameSize;
             if ((m_packetCount & 1023U) == 0 && ! timeBudgetOk(elementOffset)) return false;
         }

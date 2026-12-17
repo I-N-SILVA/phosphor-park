@@ -66,6 +66,46 @@ player uses a separate decoder. [WebKit fixed the decoder upstream](https://gith
 but a successful `canPlayType()` check alone cannot tell you whether the installed
 framework preserves transparency.
 
+Preview and the desktop web player check the decoder the first time a
+page uses a local VP9 overlay. They read a small synthetic video with
+transparent, half-transparent and opaque bands. If all three come through
+correctly, the page keeps using its original files.
+
+On affected systems the first play can take several seconds. WallpaperMachine
+reads the colour and alpha streams separately and prepares a local HEVC
+movie with premultiplied alpha. It keeps the part of the optional audio
+track that overlaps the video and encodes it as AAC. WebKit plays that
+copy, so the page still controls playback, seeking,
+volume and looping. The original project is unchanged. Different displays
+can share the same copy. **Clear unused caches** removes copies no longer
+in use.
+
+For a paused overlay, WebKit can report `loadeddata` before the first
+frame can be drawn. If creating a `VideoFrame` reports that no frame is
+available, the player waits once for presentation, for up to 150 ms,
+and redispatches the withheld readiness events in order. Those events
+have `isTrusted` set to false. Other media events keep their native delivery.
+
+Only local video files identified in the project's main document are
+eligible. The host checks the track headers off the main thread and converts
+only clips the page requests. A private URL scheme serves byte ranges from
+the cache without extending the page's file access. The cache holds up to
+512 MiB. The converter accepts unrotated 8-bit VP9 overlays with matching
+colour and alpha frames. Each dimension must be 16 to 4096 pixels, with at
+most 9 megapixels per frame, 18,000 frames, five minutes and 512 MiB of
+source data. Audio including pre-roll is limited to ten minutes. Discovery
+checks up to 16,384 entries or 512 matching clips. It skips hidden files,
+packages and symbolic links. If the scan takes longer than one second,
+the page opens with the original files, even if a read is stuck. Indexing
+the two video streams has a 30-second timeout before encoding. A player
+falls back after a minute in the queue or a minute without progress on
+its own clip. Longer conversions can finish while they keep producing
+frames. If a clip is outside those limits or preparation fails, the page can still
+play the original, which may appear opaque. Offline library stills use
+the authored media so their fixed capture time never waits for conversion.
+Remote streams, blob URLs and the separate screen-saver player also use
+the original media.
+
 For a project you edit, keep the WebM and offer an HEVC movie with alpha as
 the first source. Work in a copy outside the library. Give its folder a unique,
 non-numeric name and remove the top-level `workshopid` and `workshopurl` fields
@@ -105,7 +145,7 @@ Security for web content only (`NSAllowsArbitraryLoadsInWebContent` in their
 WebKit still blocks an `http://` subresource of an `https://` page as mixed content.
 The sign-in windows are web content too, and load only Steam's and pixiv's HTTPS pages.
 
-Seven scripts are installed at document start, built in one place
+Seven shared scripts are installed at document start, built in one place
 (`Shared/WebWallpaperUserScripts.swift`) for the desktop page, the preview and the
 screen-saver web surface alike; desktop and preview pages get a copy built for each
 document. The host script (`Shared/WebWallpaperProtocol.swift`) is the author API and
