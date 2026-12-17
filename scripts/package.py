@@ -418,7 +418,7 @@ def package(args):
         print(f"{MARK.missing} Bundled libraries need macOS {floor}, above the deployment target {target}; the app will require macOS {floor}: {detail}")
     # The image's art and volume icon are inputs too: a missing or mismatched one must
     # stop packaging while the bundle is untouched, not after it is relocated and signed.
-    dmg.check_inputs(icon=resources / "AppIcon.icns")
+    dmg.check_inputs(icon=resources / "PhosphorPark.icns")
     for keg in licenses:
         print(f"{MARK.ok} {keg.parent.name} {keg.name}: {', '.join(name for name, source in sorted(libraries.items()) if keg_of(source) == keg)}")
     if args.check:
